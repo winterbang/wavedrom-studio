@@ -109,33 +109,19 @@ type FindResult =
  */
 function findCycleByOffset(posMap: PositionMap, offset: number): FindResult {
   for (const signal of posMap.signals) {
-    // 检查是否在 name 字段范围内
+    // 检查是否在 name 字段字符串内容中（跳过两端引号）
     if (
-      offset >= signal.nameRange.startOffset &&
-      offset <= signal.nameRange.endOffset
+      offset >= signal.nameRange.startOffset + 1 &&
+      offset < signal.nameRange.endOffset - 1
     ) {
       return { type: 'signal', signal }
     }
 
-    // 检查是否在 wave 字段范围内
-    if (
-      offset >= signal.waveRange.startOffset &&
-      offset <= signal.waveRange.endOffset
-    ) {
-      // 在 wave 字符串中，找到对应的具体字符
-      for (const cycle of signal.cycles) {
-        if (offset === cycle.sourceOffset) {
-          return { type: 'cycle', cycle, signal }
-        }
+    // 检查是否在 wave 字段的具体波形字符上（严格精确匹配，光标在最后一个字符后不高亮）
+    for (const cycle of signal.cycles) {
+      if (offset === cycle.sourceOffset) {
+        return { type: 'cycle', cycle, signal }
       }
-      // 偏移在 wave 范围内但没匹配到具体字符，返回最近的
-      const nearest = signal.cycles.reduce<CyclePosition | null>((best, cycle) => {
-        if (!best) return cycle
-        return Math.abs(cycle.sourceOffset - offset) < Math.abs(best.sourceOffset - offset)
-          ? cycle
-          : best
-      }, null)
-      if (nearest) return { type: 'cycle', cycle: nearest, signal }
     }
   }
   return null

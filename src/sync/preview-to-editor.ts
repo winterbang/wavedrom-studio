@@ -71,11 +71,11 @@ export function bindPreviewToEditor(
     const result = findRangeBySignalAndCycle(posMap, signalIndex, signalName, cycleSource)
     if (!result) return
 
-    // 移动光标到对应位置
-    editor.setPosition({ lineNumber: result.startLine, column: result.startColumn + 1 })
+    // 移动光标到对应字符
+    editor.setPosition({ lineNumber: result.startLine, column: result.startColumn })
     editor.revealPositionInCenterIfOutsideViewport({
       lineNumber: result.startLine,
-      column: result.startColumn + 1,
+      column: result.startColumn,
     })
     editor.focus()
 
