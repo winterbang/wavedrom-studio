@@ -9,18 +9,7 @@ import { useDocumentStore } from '../store/document'
 import { useThemeStore } from '../store/theme'
 import { bindEditorToPreview } from '../sync/editor-to-preview'
 
-// Monaco Worker 配置（Vite 环境）
-import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker'
-import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker.js?worker'
 
-if (typeof window !== 'undefined') {
-  ;(window as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
-    getWorker(_: string, label: string) {
-      if (label === 'json') return new jsonWorker()
-      return new editorWorker()
-    },
-  }
-}
 
 const emit = defineEmits<{
   (e: 'ready', editor: monaco.editor.IStandaloneCodeEditor): void
