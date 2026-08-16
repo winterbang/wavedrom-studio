@@ -16,7 +16,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: [
-      'monaco-editor/esm/vs/editor/editor.api',
+      'monaco-editor',
       'json-source-map',
       'acorn',
     ],

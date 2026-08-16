@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api'
+import * as monaco from 'monaco-editor'
 import { useDocumentStore } from '../store/document'
 import { useThemeStore } from '../store/theme'
 import { bindEditorToPreview } from '../sync/editor-to-preview'
