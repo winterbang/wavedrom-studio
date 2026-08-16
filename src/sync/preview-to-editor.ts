@@ -114,7 +114,7 @@ function applyHoverDecoration(
 
   hoverDecorations = editor.deltaDecorations(hoverDecorations, [
     {
-      range: { startLineNumber: line, startColumn: startCol + 1, endLineNumber: line, endColumn: endCol + 1 },
+      range: { startLineNumber: line, startColumn: startCol, endLineNumber: line, endColumn: endCol },
       options: {
         inlineClassName: 'wave-hover-decoration',
         stickiness: 1, // NeverGrowsWhenTypingAtEdges
@@ -134,7 +134,7 @@ function applyClickDecoration(
 
   clickDecorations = editor.deltaDecorations(clickDecorations, [
     {
-      range: { startLineNumber: line, startColumn: startCol + 1, endLineNumber: line, endColumn: endCol + 1 },
+      range: { startLineNumber: line, startColumn: startCol, endLineNumber: line, endColumn: endCol },
       options: {
         inlineClassName: 'wave-click-decoration',
         stickiness: 1,
@@ -148,36 +148,40 @@ function clearHoverDecoration(editor: Monaco.editor.IStandaloneCodeEditor | null
   hoverDecorations = editor.deltaDecorations(hoverDecorations, [])
 }
 
-// =================== Tooltip ===================
+// =================== Tooltip (单例模式) ===================
 
 let tooltipEl: HTMLElement | null = null
 
+function getOrCreateTooltip(): HTMLElement {
+  if (!tooltipEl) {
+    tooltipEl = document.createElement('div')
+    tooltipEl.className = 'wave-tooltip'
+    tooltipEl.style.cssText = 'position:fixed;display:none;z-index:9999;pointer-events:none;'
+    document.body.appendChild(tooltipEl)
+  }
+  return tooltipEl
+}
+
 function showTooltip(target: Element, signalName: string, cycleIndex: number, char: string): void {
-  removeTooltip()
+  const el = getOrCreateTooltip()
   const rect = target.getBoundingClientRect()
-  tooltipEl = document.createElement('div')
-  tooltipEl.className = 'wave-tooltip'
-  tooltipEl.innerHTML = `
+
+  el.innerHTML = `
     <span class="wave-tooltip__signal">${escapeHtml(signalName)}</span>
     <span class="wave-tooltip__sep">·</span>
     <span>第 ${cycleIndex + 1} 周期</span>
     <span class="wave-tooltip__sep">·</span>
     <span class="wave-tooltip__char">${escapeHtml(char)}</span>
   `
-  tooltipEl.style.cssText = `
-    position: fixed;
-    left: ${rect.left + rect.width / 2}px;
-    top: ${rect.top - 8}px;
-    transform: translate(-50%, -100%);
-    z-index: 9999;
-  `
-  document.body.appendChild(tooltipEl)
+  el.style.left = `${rect.left + rect.width / 2}px`
+  el.style.top = `${rect.top - 8}px`
+  el.style.transform = 'translate(-50%, -100%)'
+  el.style.display = 'flex'
 }
 
 function removeTooltip(): void {
   if (tooltipEl) {
-    tooltipEl.remove()
-    tooltipEl = null
+    tooltipEl.style.display = 'none'
   }
 }
 

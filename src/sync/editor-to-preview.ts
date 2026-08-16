@@ -85,9 +85,6 @@ function highlightCycle(
   if (el) {
     el.classList.add(HIGHLIGHT_CLASS)
     activeElements.push(el)
-
-    // 确保高亮周期在视口内
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
   }
 }
 

@@ -63,6 +63,9 @@ function startDrag(e: MouseEvent): void {
   dragStartY = e.clientY
   dragStartRatio = ratio.value
   e.preventDefault()
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', stopDrag)
 }
 
 function onMouseMove(e: MouseEvent): void {
@@ -77,7 +80,10 @@ function onMouseMove(e: MouseEvent): void {
 }
 
 function stopDrag(): void {
+  if (!isDragging.value) return
   isDragging.value = false
+  window.removeEventListener('mousemove', onMouseMove)
+  window.removeEventListener('mouseup', stopDrag)
   // 持久化比例
   localStorage.setItem('ws-split-ratio', String(ratio.value))
 }
@@ -94,9 +100,6 @@ onMounted(() => {
     const v = parseFloat(saved)
     if (!isNaN(v) && v > 0.1 && v < 0.9) ratio.value = v
   }
-
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', stopDrag)
 })
 
 onUnmounted(() => {
