@@ -6,6 +6,21 @@
       <span class="toolbar-zoom" @click="resetZoom">{{ Math.round(zoom * 100) }}%</span>
       <button class="toolbar-btn" @click="zoomIn" title="放大">＋</button>
       <button class="toolbar-btn toolbar-btn--text" @click="fitWidth" title="适应宽度">适应宽度</button>
+      <div class="toolbar-divider" />
+      <button
+        class="toolbar-btn toolbar-btn--text"
+        :class="{ 'toolbar-btn--active': currentSkin === 'dark' }"
+        @click="toggleSkin('dark')"
+      >
+        🌙 深色背景
+      </button>
+      <button
+        class="toolbar-btn toolbar-btn--text"
+        :class="{ 'toolbar-btn--active': currentSkin === 'default' }"
+        @click="toggleSkin('default')"
+      >
+        ☀ 浅色背景
+      </button>
       <div class="toolbar-spacer" />
       <span v-if="docStore.parseError" class="toolbar-error">
         ⚠ {{ docStore.parseError }}
@@ -22,8 +37,13 @@
       :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
       @wheel.prevent="onWheel"
     >
-      <!-- wavedrom 渲染目标 -->
-      <div id="WaveDrom_Display_0" ref="waveDisplayRef" />
+      <!-- wavedrom 渲染卡片容器 -->
+      <div
+        id="WaveDrom_Display_0"
+        ref="waveDisplayRef"
+        class="wave-display-card"
+        :class="`wave-display-card--${currentSkin}`"
+      />
 
       <!-- 空状态 -->
       <div v-if="!hasContent" class="wave-preview__empty">
@@ -49,10 +69,16 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLElement | null>(null)
 const waveDisplayRef = ref<HTMLElement | null>(null)
 const zoom = ref(1)
+const currentSkin = ref<'dark' | 'default'>('dark')
 
 const hasContent = computed(() => docStore.signalCount > 0 && !docStore.parseError)
 
 let cleanupPreviewSync: (() => void) | null = null
+
+function toggleSkin(skin: 'dark' | 'default'): void {
+  currentSkin.value = skin
+  render()
+}
 
 // =================== 渲染 ===================
 
@@ -72,18 +98,19 @@ async function render(): Promise<void> {
   }
 
   try {
-    // 确保默认应用 dark 皮肤以适应深色界面
     const rawData = docStore.waveData as Record<string, unknown>
+    const userConfig = (rawData.config as Record<string, unknown>) || {}
+    
+    // 如果用户未显式指定 config.skin，则根据当前预览模式使用 dark 或 default
+    const effectiveSkin = userConfig.skin || currentSkin.value
     const sourceWithSkin = {
       ...rawData,
       config: {
-        skin: 'dark',
-        ...(rawData.config as Record<string, unknown> || {}),
+        ...userConfig,
+        skin: effectiveSkin,
       },
     }
 
-    // WaveDrom.RenderWaveForm(index, source, outputPrefix)
-    // 内部将寻找 document.getElementById(outputPrefix + index) -> "WaveDrom_Display_0"
     WaveDrom.RenderWaveForm(0, sourceWithSkin, 'WaveDrom_Display_')
 
     // 注入 data-* 属性（双向高亮必需）
@@ -254,8 +281,17 @@ onUnmounted(() => {
   background: var(--color-btn-hover);
 }
 
-.toolbar-btn--text {
-  font-size: 12px;
+.toolbar-btn--active {
+  background: rgba(88, 166, 255, 0.2);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--color-border);
+  margin: 0 4px;
 }
 
 .toolbar-zoom {
@@ -288,7 +324,30 @@ onUnmounted(() => {
 .wave-preview__canvas {
   flex: 1;
   overflow: auto;
-  padding: 16px;
+  padding: 24px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.wave-display-card {
+  display: inline-block;
+  min-width: 320px;
+  padding: 20px 24px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  transition: all 0.2s ease;
+}
+
+.wave-display-card--dark {
+  background: #0d1117;
+  border: 1px solid #30363d;
+}
+
+.wave-display-card--default {
+  background: #ffffff;
+  border: 1px solid #d0d7de;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 .wave-preview__empty {
@@ -297,6 +356,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
+  width: 100%;
   color: var(--color-text-muted);
   gap: 8px;
 }

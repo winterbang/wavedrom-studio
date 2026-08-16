@@ -139,16 +139,40 @@ button {
 }
 
 .wave-cycle:hover {
-  filter: brightness(1.3);
+  filter: brightness(1.35) drop-shadow(0 0 2px rgba(88, 166, 255, 0.6));
 }
 
 /* SVG 容器 */
 #WaveDrom_Display_0 svg {
   display: block;
   overflow: visible;
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
 }
 
-/* 信号标签字体 */
+/* 信号标签与数据标注字体 */
 #WaveDrom_Display_0 text {
   font-family: var(--font-mono) !important;
+  font-weight: 500;
+  user-select: none;
+}
+
+/* 深色模式下高对比度增强 */
+.wave-display-card--dark svg text {
+  fill: #e6edf3;
+}
+
+.wave-display-card--dark svg text.info {
+  fill: #79c0ff;
+  font-weight: 600;
+}
+
+/* 浅色模式下高对比度增强 */
+.wave-display-card--default svg text {
+  fill: #1f2328;
+}
+
+.wave-display-card--default svg text.info {
+  fill: #0969da;
+  font-weight: 600;
 }
