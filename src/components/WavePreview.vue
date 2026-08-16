@@ -15,24 +15,29 @@
       </span>
     </div>
 
-    <!-- SVG 渲染区域 -->
+    <!-- SVG 滚动视口 -->
     <div
-      class="wave-preview__canvas"
-      ref="canvasRef"
-      :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
-      @wheel.prevent="onWheel"
+      class="wave-preview__viewport"
+      ref="viewportRef"
+      @wheel="onWheel"
     >
-      <!-- wavedrom 渲染卡片容器（纯白背景高对比度） -->
       <div
-        id="WaveDrom_Display_0"
-        ref="waveDisplayRef"
-        class="wave-display-card"
-      />
+        class="wave-preview__stage"
+        ref="canvasRef"
+        :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
+      >
+        <!-- wavedrom 渲染卡片容器（纯白背景高对比度） -->
+        <div
+          id="WaveDrom_Display_0"
+          ref="waveDisplayRef"
+          class="wave-display-card"
+        />
 
-      <!-- 空状态 -->
-      <div v-if="!hasContent" class="wave-preview__empty">
-        <div class="wave-preview__empty-icon">〜</div>
-        <p>在下方编辑器中输入 WaveJSON</p>
+        <!-- 空状态 -->
+        <div v-if="!hasContent" class="wave-preview__empty">
+          <div class="wave-preview__empty-icon">〜</div>
+          <p>在下方编辑器中输入 WaveJSON</p>
+        </div>
       </div>
     </div>
   </div>
@@ -192,11 +197,16 @@ function fitWidth(): void {
   zoom.value = Math.max(0.3, Math.min(3, containerWidth / svgWidth))
 }
 
+const viewportRef = ref<HTMLElement | null>(null)
+
 function onWheel(e: WheelEvent): void {
+  // 按住 Ctrl 或 Cmd 滚轮缩放画布
   if (e.ctrlKey || e.metaKey) {
-    const delta = e.deltaY > 0 ? -0.1 : 0.1
-    zoom.value = Math.max(0.3, Math.min(3, zoom.value + delta))
+    e.preventDefault()
+    const delta = e.deltaY > 0 ? -0.08 : 0.08
+    zoom.value = Math.max(0.2, Math.min(3, Number((zoom.value + delta).toFixed(2))))
   }
+  // 未按修饰键时，允许浏览器执行原生的纵向/横向滚动
 }
 
 onMounted(() => {
@@ -294,18 +304,42 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.toolbar-info {
-  font-size: 12px;
-  color: var(--color-text-muted);
+.wave-preview__viewport {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 24px;
+  background: var(--color-preview-bg);
+  box-sizing: border-box;
 }
 
-.wave-preview__canvas {
-  flex: 1;
-  overflow: auto;
-  padding: 24px;
-  display: flex;
-  justify-content: flex-start;
+/* 优雅暗色滚动条 */
+.wave-preview__viewport::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.wave-preview__viewport::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.wave-preview__viewport::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+
+.wave-preview__viewport::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+.wave-preview__stage {
+  display: inline-flex;
+  flex-direction: column;
   align-items: flex-start;
+  min-width: 100%;
+  min-height: 100%;
 }
 
 .wave-display-card {
@@ -316,7 +350,7 @@ onUnmounted(() => {
   border: 1px solid #d0d7de;
   border-radius: var(--radius-md);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  transition: all 0.2s ease;
+  transition: box-shadow 0.2s ease;
 }
 
 .wave-preview__empty {
