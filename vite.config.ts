@@ -10,6 +10,10 @@ export default defineConfig({
       '@': resolve(import.meta.dirname, 'src'),
     },
   },
+  server: {
+    host: '0.0.0.0',
+    port: 5173,
+  },
   optimizeDeps: {
     include: [
       'monaco-editor/esm/vs/editor/editor.api',
