@@ -63,21 +63,28 @@ let cleanupPreviewSync: (() => void) | null = null
 async function render(): Promise<void> {
   if (!waveDisplayRef.value || !docStore.waveData) return
 
-  const w = window as unknown as Record<string, unknown>
-  const WaveDrom = w['WaveDrom'] as {
-    renderWaveElement: (index: number, source: unknown, output: Element | null, skin: unknown) => void
-  } | undefined
-
-  if (!WaveDrom) return
-
   await nextTick()
 
-  try {
-    const skinObj = w['WaveSkin'] as Record<string, unknown> | undefined
-    // 优先使用 dark 皮肤，其次 default 皮肤，再次自身
-    const skin = (skinObj && (skinObj.dark || skinObj.default || skinObj)) || null
+  const WaveDrom = window.WaveDrom
+  if (!WaveDrom || typeof WaveDrom.RenderWaveForm !== 'function') {
+    console.warn('[WavePreview] WaveDrom.RenderWaveForm 未就绪')
+    return
+  }
 
-    WaveDrom.renderWaveElement(0, docStore.waveData, waveDisplayRef.value, skin)
+  try {
+    // 确保默认应用 dark 皮肤以适应深色界面
+    const rawData = docStore.waveData as Record<string, unknown>
+    const sourceWithSkin = {
+      ...rawData,
+      config: {
+        skin: 'dark',
+        ...(rawData.config as Record<string, unknown> || {}),
+      },
+    }
+
+    // WaveDrom.RenderWaveForm(index, source, outputPrefix)
+    // 内部将寻找 document.getElementById(outputPrefix + index) -> "WaveDrom_Display_0"
+    WaveDrom.RenderWaveForm(0, sourceWithSkin, 'WaveDrom_Display_')
 
     // 注入 data-* 属性（双向高亮必需）
     if (docStore.positionMap && waveDisplayRef.value) {
@@ -188,7 +195,15 @@ function onWheel(e: WheelEvent): void {
 }
 
 onMounted(() => {
-  render()
+  // 确保 WaveDrom 脚本加载完成后立刻渲染（带就绪检测）
+  const tryRender = (attempts = 0) => {
+    if (window.WaveDrom && typeof window.WaveDrom.RenderWaveForm === 'function') {
+      render()
+    } else if (attempts < 20) {
+      setTimeout(() => tryRender(attempts + 1), 50)
+    }
+  }
+  tryRender()
 
   if (containerRef.value && props.editor) {
     cleanupPreviewSync = bindPreviewToEditor(

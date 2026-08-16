@@ -58,8 +58,9 @@ export function renderToSvg(
       throw new Error('WaveDrom 库未加载')
     }
 
-    // wavedrom 使用全局 WaveSkin
-    waveDromLib.renderWaveElement(0, waveData, container, window.WaveSkin)
+    // 确保有 ID 便于 WaveDrom.RenderWaveForm(0, ..., prefix) 定位
+    container.id = `${containerId}_0`
+    waveDromLib.RenderWaveForm(0, waveData, `${containerId}_`)
   } catch (e) {
     console.error('[wavedrom-engine] 渲染失败:', e)
     return { svg: '', dataInjected: false }

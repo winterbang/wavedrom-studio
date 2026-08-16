@@ -24,14 +24,16 @@ declare module '*?worker' {
 
 interface Window {
   WaveDrom?: {
-    renderWaveElement: (
+    RenderWaveForm: (
       index: number,
       source: unknown,
-      output: Element | null,
-      skin: unknown,
+      output: string,
       notFirstSignal?: boolean
     ) => void
-    processAll: () => void
+    ProcessAll: () => void
+    EditorRefresh: () => void
+    eva: (id: string) => unknown
+    version: string
   }
-  WaveSkin?: unknown
+  WaveSkin?: Record<string, unknown>
 }
