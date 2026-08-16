@@ -37,11 +37,13 @@ export function bindPreviewToEditor(
       if (!editor || !posMap) return
 
       const signalName = cycleEl.getAttribute('data-signal-name') ?? ''
+      const signalIndexStr = cycleEl.getAttribute('data-signal-index')
+      const signalIndex = signalIndexStr !== null ? Number(signalIndexStr) : -1
       const cycleSource = Number(cycleEl.getAttribute('data-cycle-source') ?? '-1')
 
       if (cycleSource < 0) return
 
-      const result = findRangeBySignalAndCycle(posMap, signalName, cycleSource)
+      const result = findRangeBySignalAndCycle(posMap, signalIndex, signalName, cycleSource)
       if (!result) return
 
       applyHoverDecoration(editor, result.startLine, result.startColumn, result.endColumn)
@@ -61,10 +63,12 @@ export function bindPreviewToEditor(
     if (!editor || !posMap) return
 
     const signalName = cycleEl.getAttribute('data-signal-name') ?? ''
+    const signalIndexStr = cycleEl.getAttribute('data-signal-index')
+    const signalIndex = signalIndexStr !== null ? Number(signalIndexStr) : -1
     const cycleSource = Number(cycleEl.getAttribute('data-cycle-source') ?? '-1')
     if (cycleSource < 0) return
 
-    const result = findRangeBySignalAndCycle(posMap, signalName, cycleSource)
+    const result = findRangeBySignalAndCycle(posMap, signalIndex, signalName, cycleSource)
     if (!result) return
 
     // 移动光标到对应位置
@@ -192,19 +196,24 @@ interface CycleRange {
 
 function findRangeBySignalAndCycle(
   posMap: PositionMap,
+  signalIndex: number,
   signalName: string,
   cycleSourceIndex: number
 ): CycleRange | null {
-  for (const signal of posMap.signals) {
-    if (signal.signalName !== signalName) continue
-    const cycle = signal.cycles.find((c) => c.sourceIndex === cycleSourceIndex)
-    if (!cycle) continue
-    return {
-      startLine: signal.waveRange.startLine,
-      startColumn: signal.waveRange.startColumn + cycle.sourceIndex + 1, // +1 跳过引号
-      endColumn: signal.waveRange.startColumn + cycle.sourceIndex + 2,
-      sourceOffset: cycle.sourceOffset,
-    }
+  // 优先通过 signalIndex 绝对匹配（即使中间有空行或同名信号也绝对准确）
+  let targetSignal = posMap.signals.find((s) => s.signalIndex === signalIndex)
+  if (!targetSignal && signalName) {
+    targetSignal = posMap.signals.find((s) => s.signalName === signalName)
   }
-  return null
+  if (!targetSignal) return null
+
+  const cycle = targetSignal.cycles.find((c) => c.sourceIndex === cycleSourceIndex)
+  if (!cycle) return null
+
+  return {
+    startLine: targetSignal.waveRange.startLine,
+    startColumn: targetSignal.waveRange.startColumn + cycle.sourceIndex + 1, // +1 跳过引号
+    endColumn: targetSignal.waveRange.startColumn + cycle.sourceIndex + 2,
+    sourceOffset: cycle.sourceOffset,
+  }
 }

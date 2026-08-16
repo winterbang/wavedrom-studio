@@ -93,11 +93,7 @@ function highlightCycle(
 
 /** 高亮整条信号（光标在 name 字段时） */
 function highlightSignal(container: Element, signal: SignalPosition): void {
-  // 找到信号对应的 wavelane_N_0 元素
-  const signalIndex = signal.cycles[0]?.svgGroupId.split('-')[1]
-  if (!signalIndex) return
-
-  const laneEl = container.querySelector(`[data-signal-index="${signalIndex}"]`)
+  const laneEl = container.querySelector(`[data-signal-index="${signal.signalIndex}"]`)
   if (laneEl) {
     laneEl.classList.add(SIGNAL_HIGHLIGHT_CLASS)
     activeElements.push(laneEl)

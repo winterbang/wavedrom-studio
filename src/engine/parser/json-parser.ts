@@ -90,6 +90,7 @@ export function parseJson(source: string): PositionMap {
 
     signals.push({
       signalName: name,
+      signalIndex,
       nameRange,
       waveRange,
       period,

@@ -111,14 +111,16 @@ async function render(): Promise<void> {
 function injectDataAttributes(container: Element, positionMap: typeof docStore.positionMap): void {
   if (!positionMap) return
 
-  positionMap.signals.forEach((signal, signalIndex) => {
-    const laneEl = container.querySelector(`[id="wavelane_${signalIndex}_0"]`)
+  positionMap.signals.forEach((signal) => {
+    const rawIdx = signal.signalIndex
+    // 找到对应的信号 <g> 元素（wavedrom 的命名规则使用在原始 signal 数组中的下标）
+    const laneEl = container.querySelector(`[id="wavelane_${rawIdx}_0"]`)
     if (!laneEl) return
 
     laneEl.setAttribute('data-signal-name', signal.signalName)
-    laneEl.setAttribute('data-signal-index', String(signalIndex))
+    laneEl.setAttribute('data-signal-index', String(rawIdx))
 
-    const drawEl = container.querySelector(`[id="wavelane_draw_${signalIndex}_0"]`)
+    const drawEl = container.querySelector(`[id="wavelane_draw_${rawIdx}_0"]`)
     if (!drawEl) return
 
     // 给每个周期的 use 元素组添加包装 g
@@ -137,6 +139,7 @@ function injectDataAttributes(container: Element, positionMap: typeof docStore.p
 
       const wrapG = document.createElementNS('http://www.w3.org/2000/svg', 'g')
       wrapG.setAttribute('data-wave-id', cycle.svgGroupId)
+      wrapG.setAttribute('data-signal-index', String(rawIdx))
       wrapG.setAttribute('data-signal-name', signal.signalName)
       wrapG.setAttribute('data-cycle-source', String(cycle.sourceIndex))
       wrapG.setAttribute('data-cycle-visual', String(cycle.visualIndex))

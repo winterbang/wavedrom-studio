@@ -68,4 +68,31 @@ describe('WaveJSON Parser & PositionMap', () => {
     // sourceIndex 1 -> visualIndex: 1 * 2 + floor(0.5) = 2
     expect(slowClk?.cycles[1].visualIndex).toBe(2)
   })
+
+  it('应正确保留包含空行 {} 时的原始 signalIndex 下标', () => {
+    const jsonWithBlank = `{
+  "signal": [
+    { "name": "clk", "wave": "p....." },
+    { "name": "data", "wave": "x.=.x." },
+    {},
+    { "name": "ack", "wave": "1...0." }
+  ]
+}`
+    const result = parse(jsonWithBlank)
+    expect(result.error).toBeUndefined()
+    expect(result.positionMap?.signals.length).toBe(3)
+
+    const clk = result.positionMap?.signals[0]
+    expect(clk?.signalName).toBe('clk')
+    expect(clk?.signalIndex).toBe(0)
+
+    const data = result.positionMap?.signals[1]
+    expect(data?.signalName).toBe('data')
+    expect(data?.signalIndex).toBe(1)
+
+    const ack = result.positionMap?.signals[2]
+    expect(ack?.signalName).toBe('ack')
+    expect(ack?.signalIndex).toBe(3) // 原始索引为 3，正确跳过了空行索引 2
+    expect(ack?.cycles[0].svgGroupId).toBe('ws-3-0')
+  })
 })

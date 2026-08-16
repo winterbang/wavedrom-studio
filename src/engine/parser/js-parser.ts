@@ -48,7 +48,7 @@ export function parseJsObject(source: string): PositionMap {
   const signals: SignalPosition[] = []
   const signalArray = getSignalArray(objectExpr)
 
-  signalArray.forEach(({ value: sig, node: sigNode }, signalIndex: number) => {
+  signalArray.forEach(({ value: sig, node: sigNode, rawIndex }) => {
     if (!sig || typeof sig !== 'object' || sigNode.type !== 'ObjectExpression') return
 
     const sigObj = sig as Record<string, unknown>
@@ -105,12 +105,13 @@ export function parseJsObject(source: string): PositionMap {
         char,
         effectiveChar: effectiveChars[i],
         sourceOffset,
-        svgGroupId: makeSvgGroupId(signalIndex, visualIndex),
+        svgGroupId: makeSvgGroupId(rawIndex, visualIndex),
       })
     }
 
     signals.push({
       signalName: name,
+      signalIndex: rawIndex,
       nameRange,
       waveRange,
       period,
@@ -163,10 +164,11 @@ function evalNode(node: AcornNode): unknown {
 interface SignalEntry {
   value: unknown
   node: AcornNode
+  rawIndex: number
 }
 
 /**
- * 提取信号数组，同时保留每个元素的 AST 节点引用
+ * 提取信号数组，同时保留每个元素的 AST 节点引用与原始数组下标
  */
 function getSignalArray(
   rootNode: AcornNode
@@ -179,7 +181,13 @@ function getSignalArray(
   if (signalNode.type !== 'ArrayExpression') return []
 
   const elements = (signalNode as AcornNode & { elements: AcornNode[] }).elements
-  return elements
-    .filter((el) => el && el.type === 'ObjectExpression')
-    .map((el) => ({ value: evalObjectNode(el), node: el }))
+  const results: SignalEntry[] = []
+
+  elements.forEach((el, rawIndex) => {
+    if (el && el.type === 'ObjectExpression') {
+      results.push({ value: evalObjectNode(el), node: el, rawIndex })
+    }
+  })
+
+  return results
 }

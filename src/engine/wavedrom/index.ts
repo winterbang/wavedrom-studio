@@ -91,23 +91,24 @@ export function renderToSvg(
 function injectDataAttributes(container: Element, positionMap: PositionMap): boolean {
   let injected = false
 
-  positionMap.signals.forEach((signal, signalIndex) => {
+  positionMap.signals.forEach((signal) => {
+    const rawIdx = signal.signalIndex
     // 找到对应的信号 <g> 元素（wavedrom 的命名规则）
-    const laneEl = container.querySelector(`[id="wavelane_${signalIndex}_0"]`)
+    const laneEl = container.querySelector(`[id="wavelane_${rawIdx}_0"]`)
     if (!laneEl) return
 
     // 注入信号级属性
     laneEl.setAttribute('data-signal-name', signal.signalName)
-    laneEl.setAttribute('data-signal-index', String(signalIndex))
+    laneEl.setAttribute('data-signal-index', String(rawIdx))
 
     // 找到 wavelane_draw 元素（包含所有 use 元素）
-    const drawEl = container.querySelector(`[id="wavelane_draw_${signalIndex}_0"]`)
+    const drawEl = container.querySelector(`[id="wavelane_draw_${rawIdx}_0"]`)
     if (!drawEl) return
 
     // wavedrom 生成的每个 <use> 对应一个"半周期"（brick）
     // 一个完整的源码字符可能对应多个 brick（由 period 决定）
     // 我们按 visualIndex 注入，每组 brick 用一个包装 <g>
-    injectCycleAttributes(drawEl, signal.cycles, signal.period)
+    injectCycleAttributes(drawEl, signal.cycles, signal.period, rawIdx, signal.signalName)
     injected = true
   })
 
@@ -121,7 +122,9 @@ function injectDataAttributes(container: Element, positionMap: PositionMap): boo
 function injectCycleAttributes(
   drawEl: Element,
   cycles: PositionMap['signals'][0]['cycles'],
-  period: number
+  period: number,
+  signalIndex: number,
+  signalName: string
 ): void {
   const uses = Array.from(drawEl.querySelectorAll('use'))
   if (!uses.length) return
@@ -139,7 +142,8 @@ function injectCycleAttributes(
     // 创建包装 <g>，注入 data-* 属性
     const wrapG = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     wrapG.setAttribute('data-wave-id', cycle.svgGroupId)
-    wrapG.setAttribute('data-signal-name', cycle.svgGroupId.split('-')[1] ? '' : '')
+    wrapG.setAttribute('data-signal-index', String(signalIndex))
+    wrapG.setAttribute('data-signal-name', signalName)
     wrapG.setAttribute('data-cycle-source', String(cycle.sourceIndex))
     wrapG.setAttribute('data-cycle-visual', String(cycle.visualIndex))
     wrapG.setAttribute('data-char', cycle.char)

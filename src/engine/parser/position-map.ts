@@ -37,6 +37,8 @@ export interface CyclePosition {
 
 export interface SignalPosition {
   signalName: string
+  /** 在原始 signal 数组中的绝对索引（包含空行/分组元素） */
+  signalIndex: number
   /** "name" 字段值在源码中的文本范围 */
   nameRange: TextRange
   /** "wave" 字段整个字符串值在源码中的文本范围 */
