@@ -73,8 +73,8 @@ export function bindEditorToPreview(
   return editor.onDidChangeCursorPosition(handler)
 }
 
-/** 清除所有高亮 */
-function clearHighlights(container: Element | null): void {
+/** 清除所有高亮并释放 DOM 引用 */
+export function clearHighlights(container: Element | null): void {
   activeElements.forEach((el) => {
     el.classList.remove(HIGHLIGHT_CLASS, SIGNAL_HIGHLIGHT_CLASS)
   })

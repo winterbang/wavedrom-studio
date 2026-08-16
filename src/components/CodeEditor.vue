@@ -92,12 +92,11 @@ watch(
   }
 )
 
-// store 的 positionMap 变化时重新绑定高亮（SVG 重新渲染了）
-watch(() => docStore.positionMap, bindEditorHighlight)
-
 onUnmounted(() => {
   editorToPreviewDisposable?.dispose()
+  editorToPreviewDisposable = null
   editor?.dispose()
+  editor = null
 })
 
 // =================== WaveJSON 语言定义 ===================

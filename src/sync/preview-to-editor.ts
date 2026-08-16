@@ -144,8 +144,19 @@ function applyClickDecoration(
 }
 
 function clearHoverDecoration(editor: Monaco.editor.IStandaloneCodeEditor | null): void {
-  if (!editor) return
+  if (!editor || hoverDecorations.length === 0) return
   hoverDecorations = editor.deltaDecorations(hoverDecorations, [])
+}
+
+export function clearAllDecorations(editor: Monaco.editor.IStandaloneCodeEditor | null): void {
+  if (!editor) return
+  if (hoverDecorations.length > 0) {
+    hoverDecorations = editor.deltaDecorations(hoverDecorations, [])
+  }
+  if (clickDecorations.length > 0) {
+    clickDecorations = editor.deltaDecorations(clickDecorations, [])
+  }
+  removeTooltip()
 }
 
 // =================== Tooltip (单例模式) ===================

@@ -46,8 +46,8 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useDocumentStore } from '../store/document'
-import { bindPreviewToEditor } from '../sync/preview-to-editor'
-import { triggerEditorHighlight } from '../sync/editor-to-preview'
+import { bindPreviewToEditor, clearAllDecorations } from '../sync/preview-to-editor'
+import { triggerEditorHighlight, clearHighlights } from '../sync/editor-to-preview'
 import type * as Monaco from 'monaco-editor'
 
 const props = defineProps<{
@@ -60,11 +60,11 @@ const canvasRef = ref<HTMLElement | null>(null)
 const waveDisplayRef = ref<HTMLElement | null>(null)
 const zoom = ref(1)
 
-const hasContent = computed(() => docStore.signalCount > 0 && !docStore.parseError)
-
 let cleanupPreviewSync: (() => void) | null = null
 
-// =================== 渲染 ===================
+const hasContent = computed(() => docStore.signalCount > 0)
+
+// =================== WaveDrom 渲染 ===================
 
 /**
  * 触发 wavedrom 渲染
@@ -80,6 +80,9 @@ async function render(): Promise<void> {
     console.warn('[WavePreview] WaveDrom.RenderWaveForm 未就绪')
     return
   }
+
+  // 重绘前先清空并释放所有旧 DOM 节点的高亮引用，防止内存泄漏
+  clearHighlights(waveDisplayRef.value)
 
   try {
     const rawData = docStore.waveData as Record<string, unknown>
@@ -164,32 +167,24 @@ function injectDataAttributes(container: Element, positionMap: typeof docStore.p
 // 监听 waveData 变化，重新渲染
 watch(() => docStore.waveData, render, { immediate: true })
 
-// 监听 positionMap 变化，重新绑定 preview→editor 同步
+// 编辑器实例就绪或变更时，绑定 preview→editor 同步
 watch(
-  () => docStore.positionMap,
-  () => {
-    if (cleanupPreviewSync) cleanupPreviewSync()
-    if (containerRef.value && props.editor) {
+  () => props.editor,
+  (editor) => {
+    if (cleanupPreviewSync) {
+      cleanupPreviewSync()
+      cleanupPreviewSync = null
+    }
+    if (containerRef.value && editor) {
       cleanupPreviewSync = bindPreviewToEditor(
         containerRef.value,
         () => props.editor,
         () => docStore.positionMap
       )
     }
-  }
+  },
+  { immediate: true }
 )
-
-// 编辑器实例变化时重新绑定
-watch(() => props.editor, () => {
-  if (cleanupPreviewSync) cleanupPreviewSync()
-  if (containerRef.value && props.editor) {
-    cleanupPreviewSync = bindPreviewToEditor(
-      containerRef.value,
-      () => props.editor,
-      () => docStore.positionMap
-    )
-  }
-})
 
 // =================== 缩放 ===================
 
@@ -230,18 +225,15 @@ onMounted(() => {
     }
   }
   tryRender()
-
-  if (containerRef.value && props.editor) {
-    cleanupPreviewSync = bindPreviewToEditor(
-      containerRef.value,
-      () => props.editor,
-      () => docStore.positionMap
-    )
-  }
 })
 
 onUnmounted(() => {
-  if (cleanupPreviewSync) cleanupPreviewSync()
+  if (cleanupPreviewSync) {
+    cleanupPreviewSync()
+    cleanupPreviewSync = null
+  }
+  clearAllDecorations(props.editor)
+  clearHighlights(waveDisplayRef.value)
 })
 </script>
 
