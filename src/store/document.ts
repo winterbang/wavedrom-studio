@@ -97,6 +97,9 @@ export const useDocumentStore = defineStore('document', () => {
     triggerParse(source.value)
   }
 
+  // Store 实例化时立即解析默认内容
+  init()
+
   /** 打开文件内容 */
   function openFile(content: string, name: string): void {
     source.value = content

@@ -91,9 +91,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const showTemplateDialog = ref(false)
 const showExportDialog = ref(false)
 
-onMounted(() => {
-  themeStore.init()
-})
+
 
 function onEditorReady(editor: Monaco.editor.IStandaloneCodeEditor): void {
   editorInstance.value = editor
@@ -172,6 +170,7 @@ function setupKeyboard(): void {
 }
 
 onMounted(() => {
+  themeStore.init()
   docStore.init()
   setupKeyboard()
 })
