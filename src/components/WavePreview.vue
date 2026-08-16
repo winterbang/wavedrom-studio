@@ -71,11 +71,20 @@ async function render(): Promise<void> {
   if (!WaveDrom) return
 
   await nextTick()
-  WaveDrom.renderWaveElement(0, docStore.waveData, waveDisplayRef.value, w['WaveSkin'])
 
-  // 注入 data-* 属性（双向高亮必需）
-  if (docStore.positionMap && waveDisplayRef.value) {
-    injectDataAttributes(waveDisplayRef.value, docStore.positionMap)
+  try {
+    const skinObj = w['WaveSkin'] as Record<string, unknown> | undefined
+    // 优先使用 dark 皮肤，其次 default 皮肤，再次自身
+    const skin = (skinObj && (skinObj.dark || skinObj.default || skinObj)) || null
+
+    WaveDrom.renderWaveElement(0, docStore.waveData, waveDisplayRef.value, skin)
+
+    // 注入 data-* 属性（双向高亮必需）
+    if (docStore.positionMap && waveDisplayRef.value) {
+      injectDataAttributes(waveDisplayRef.value, docStore.positionMap)
+    }
+  } catch (err) {
+    console.error('[WavePreview] 渲染失败:', err)
   }
 }
 
@@ -179,6 +188,8 @@ function onWheel(e: WheelEvent): void {
 }
 
 onMounted(() => {
+  render()
+
   if (containerRef.value && props.editor) {
     cleanupPreviewSync = bindPreviewToEditor(
       containerRef.value,
