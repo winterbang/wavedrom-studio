@@ -14,6 +14,44 @@ const SIGNAL_HIGHLIGHT_CLASS = 'wavelane--editor-active'
 let activeElements: Element[] = []
 
 /**
+ * 主动触发一次编辑器当前光标到预览图的高亮
+ */
+export function triggerEditorHighlight(
+  editor: Monaco.editor.IStandaloneCodeEditor | null,
+  getPositionMap: () => PositionMap | null,
+  getPreviewContainer: () => Element | null
+): void {
+  if (!editor) return
+  if (highlightManager.source === 'preview') return
+
+  highlightManager.withLock('editor', () => {
+    const posMap = getPositionMap()
+    const container = getPreviewContainer()
+    if (!posMap || !container) {
+      clearHighlights(container)
+      return
+    }
+
+    const model = editor.getModel()
+    const position = editor.getPosition()
+    if (!model || !position) return
+
+    const offset = model.getOffsetAt(position)
+    const match = findCycleByOffset(posMap, offset)
+
+    clearHighlights(container)
+
+    if (!match) return
+
+    if (match.type === 'cycle') {
+      highlightCycle(container, match.cycle)
+    } else if (match.type === 'signal') {
+      highlightSignal(container, match.signal)
+    }
+  })
+}
+
+/**
  * 绑定编辑器光标事件 → 预览高亮
  *
  * @param editor - Monaco 编辑器实例
@@ -25,35 +63,12 @@ export function bindEditorToPreview(
   getPositionMap: () => PositionMap | null,
   getPreviewContainer: () => Element | null
 ): Monaco.IDisposable {
-  const handler = debounce((e: Monaco.editor.ICursorPositionChangedEvent) => {
-    if (highlightManager.source === 'preview') return
-
-    highlightManager.withLock('editor', () => {
-      const posMap = getPositionMap()
-      const container = getPreviewContainer()
-      if (!posMap || !container) {
-        clearHighlights(container)
-        return
-      }
-
-      const model = editor.getModel()
-      if (!model) return
-
-      // Monaco 位置是 1-based
-      const offset = model.getOffsetAt(e.position)
-      const match = findCycleByOffset(posMap, offset)
-
-      clearHighlights(container)
-
-      if (!match) return
-
-      if (match.type === 'cycle') {
-        highlightCycle(container, match.cycle)
-      } else if (match.type === 'signal') {
-        highlightSignal(container, match.signal)
-      }
-    })
+  const handler = debounce(() => {
+    triggerEditorHighlight(editor, getPositionMap, getPreviewContainer)
   }, 50)
+
+  // 绑定时立即刷新一次当前高亮
+  triggerEditorHighlight(editor, getPositionMap, getPreviewContainer)
 
   return editor.onDidChangeCursorPosition(handler)
 }

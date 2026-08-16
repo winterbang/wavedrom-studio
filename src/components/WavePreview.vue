@@ -47,6 +47,7 @@
 import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useDocumentStore } from '../store/document'
 import { bindPreviewToEditor } from '../sync/preview-to-editor'
+import { triggerEditorHighlight } from '../sync/editor-to-preview'
 import type * as Monaco from 'monaco-editor'
 
 const props = defineProps<{
@@ -99,6 +100,13 @@ async function render(): Promise<void> {
     // 注入 data-* 属性（双向高亮必需）
     if (docStore.positionMap && waveDisplayRef.value) {
       injectDataAttributes(waveDisplayRef.value, docStore.positionMap)
+
+      // 重新渲染后立即恢复当前编辑器光标对应的高亮
+      triggerEditorHighlight(
+        props.editor,
+        () => docStore.positionMap,
+        () => waveDisplayRef.value
+      )
     }
   } catch (err) {
     console.error('[WavePreview] 渲染失败:', err)
