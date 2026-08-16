@@ -11,7 +11,11 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['monaco-editor'],
+    include: [
+      'monaco-editor/esm/vs/editor/editor.api',
+      'json-source-map',
+      'acorn',
+    ],
   },
   build: {
     rollupOptions: {
