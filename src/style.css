@@ -68,17 +68,19 @@ button {
 
 /* =================== 波形高亮样式 =================== */
 
-/* 编辑器 → 预览高亮（蓝色，光标跟随） */
+/* 编辑器 → 预览高亮（鲜明深蓝与光晕，光标跟随） */
 .wave-cycle--editor-active {
-  filter: drop-shadow(0 0 4px rgba(88, 166, 255, 0.9));
-  outline: 1.5px solid rgba(88, 166, 255, 0.7);
+  filter: drop-shadow(0 0 4px rgba(9, 105, 218, 0.7));
+  outline: 2px solid #0969da;
   outline-offset: 1px;
+  border-radius: 2px;
   transition: filter 0.1s, outline 0.1s;
 }
 
 /* 信号整行高亮 */
 .wavelane--editor-active text.info {
-  fill: #58a6ff !important;
+  fill: #cf222e !important;
+  font-weight: bold;
 }
 
 /* 预览 → 编辑器高亮（在 Monaco 里） */
@@ -139,7 +141,7 @@ button {
 }
 
 .wave-cycle:hover {
-  filter: brightness(1.35) drop-shadow(0 0 2px rgba(88, 166, 255, 0.6));
+  filter: drop-shadow(0 0 3px rgba(9, 105, 218, 0.7));
 }
 
 /* SVG 容器 */
@@ -150,29 +152,21 @@ button {
   text-rendering: geometricPrecision;
 }
 
-/* 信号标签与数据标注字体 */
+/* 信号标签与数据标注字体（纯白底黑字高对比度） */
 #WaveDrom_Display_0 text {
   font-family: var(--font-mono) !important;
   font-weight: 500;
+  fill: #1f2328 !important;
   user-select: none;
 }
 
-/* 深色模式下高对比度增强 */
-.wave-display-card--dark svg text {
-  fill: #e6edf3;
-}
-
-.wave-display-card--dark svg text.info {
-  fill: #79c0ff;
+/* 信号名使用醒目的深蓝色 */
+#WaveDrom_Display_0 text.info {
+  fill: #0969da !important;
   font-weight: 600;
 }
 
-/* 浅色模式下高对比度增强 */
-.wave-display-card--default svg text {
-  fill: #1f2328;
-}
-
-.wave-display-card--default svg text.info {
-  fill: #0969da;
-  font-weight: 600;
+/* 数据总线多边形内部文字居中 */
+#WaveDrom_Display_0 g > text {
+  font-size: 11px;
 }

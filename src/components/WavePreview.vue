@@ -6,21 +6,6 @@
       <span class="toolbar-zoom" @click="resetZoom">{{ Math.round(zoom * 100) }}%</span>
       <button class="toolbar-btn" @click="zoomIn" title="放大">＋</button>
       <button class="toolbar-btn toolbar-btn--text" @click="fitWidth" title="适应宽度">适应宽度</button>
-      <div class="toolbar-divider" />
-      <button
-        class="toolbar-btn toolbar-btn--text"
-        :class="{ 'toolbar-btn--active': currentSkin === 'dark' }"
-        @click="toggleSkin('dark')"
-      >
-        🌙 深色背景
-      </button>
-      <button
-        class="toolbar-btn toolbar-btn--text"
-        :class="{ 'toolbar-btn--active': currentSkin === 'default' }"
-        @click="toggleSkin('default')"
-      >
-        ☀ 浅色背景
-      </button>
       <div class="toolbar-spacer" />
       <span v-if="docStore.parseError" class="toolbar-error">
         ⚠ {{ docStore.parseError }}
@@ -37,12 +22,11 @@
       :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
       @wheel.prevent="onWheel"
     >
-      <!-- wavedrom 渲染卡片容器 -->
+      <!-- wavedrom 渲染卡片容器（纯白背景高对比度） -->
       <div
         id="WaveDrom_Display_0"
         ref="waveDisplayRef"
         class="wave-display-card"
-        :class="`wave-display-card--${currentSkin}`"
       />
 
       <!-- 空状态 -->
@@ -69,16 +53,10 @@ const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLElement | null>(null)
 const waveDisplayRef = ref<HTMLElement | null>(null)
 const zoom = ref(1)
-const currentSkin = ref<'dark' | 'default'>('dark')
 
 const hasContent = computed(() => docStore.signalCount > 0 && !docStore.parseError)
 
 let cleanupPreviewSync: (() => void) | null = null
-
-function toggleSkin(skin: 'dark' | 'default'): void {
-  currentSkin.value = skin
-  render()
-}
 
 // =================== 渲染 ===================
 
@@ -101,8 +79,8 @@ async function render(): Promise<void> {
     const rawData = docStore.waveData as Record<string, unknown>
     const userConfig = (rawData.config as Record<string, unknown>) || {}
     
-    // 如果用户未显式指定 config.skin，则根据当前预览模式使用 dark 或 default
-    const effectiveSkin = userConfig.skin || currentSkin.value
+    // 默认使用经典 default 浅色皮肤（黑线白底）
+    const effectiveSkin = userConfig.skin || 'default'
     const sourceWithSkin = {
       ...rawData,
       config: {
@@ -333,21 +311,12 @@ onUnmounted(() => {
 .wave-display-card {
   display: inline-block;
   min-width: 320px;
-  padding: 20px 24px;
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-  transition: all 0.2s ease;
-}
-
-.wave-display-card--dark {
-  background: #0d1117;
-  border: 1px solid #30363d;
-}
-
-.wave-display-card--default {
+  padding: 24px 30px;
   background: #ffffff;
   border: 1px solid #d0d7de;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
 }
 
 .wave-preview__empty {

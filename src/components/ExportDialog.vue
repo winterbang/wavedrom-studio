@@ -121,8 +121,8 @@ async function downloadPng(): Promise<void> {
           return
         }
 
-        // 背景填充
-        ctx.fillStyle = '#0d1117'
+        // 背景填充纯白
+        ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, width, height)
         ctx.drawImage(img, 0, 0, width, height)
 
