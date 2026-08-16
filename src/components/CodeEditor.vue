@@ -13,11 +13,13 @@ import { bindEditorToPreview } from '../sync/editor-to-preview'
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker'
 import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker.js?worker'
 
-self.MonacoEnvironment = {
-  getWorker(_: string, label: string) {
-    if (label === 'json') return new jsonWorker()
-    return new editorWorker()
-  },
+if (typeof window !== 'undefined') {
+  ;(window as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
+    getWorker(_: string, label: string) {
+      if (label === 'json') return new jsonWorker()
+      return new editorWorker()
+    },
+  }
 }
 
 const emit = defineEmits<{

@@ -121,7 +121,7 @@ onUnmounted(() => {
 .pane {
   flex-shrink: 0;
   overflow: hidden;
-  min-height: v-bind('MIN_PANE_HEIGHT + "px"');
+  min-height: 150px;
 }
 
 .divider {
