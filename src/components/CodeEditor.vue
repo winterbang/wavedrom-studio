@@ -6,6 +6,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import * as monaco from 'monaco-editor'
 import { useDocumentStore } from '../store/document'
+import { useThemeStore } from '../store/theme'
 import { bindEditorToPreview } from '../sync/editor-to-preview'
 
 // Monaco Worker 配置（Vite 环境）
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const docStore = useDocumentStore()
+const themeStore = useThemeStore()
 const editorContainerRef = ref<HTMLElement | null>(null)
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 let editorToPreviewDisposable: monaco.IDisposable | null = null
@@ -33,13 +35,15 @@ let editorToPreviewDisposable: monaco.IDisposable | null = null
 onMounted(async () => {
   if (!editorContainerRef.value) return
 
-  // 注册 WaveJSON 语言
+  // 注册 WaveJSON 语言及深浅色主题
   registerWaveJsonLanguage()
+
+  const initialTheme = themeStore.currentTheme === 'dark' ? 'wavejson-dark' : 'wavejson-light'
 
   editor = monaco.editor.create(editorContainerRef.value, {
     value: docStore.source,
     language: 'wavejson',
-    theme: 'wavejson-dark',
+    theme: initialTheme,
     fontSize: 14,
     fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", monospace',
     fontLigatures: true,
@@ -80,6 +84,14 @@ function bindEditorHighlight(): void {
   )
 }
 
+// 监听主题变化更新 Monaco 主题
+watch(
+  () => themeStore.currentTheme,
+  (newTheme) => {
+    monaco.editor.setTheme(newTheme === 'dark' ? 'wavejson-dark' : 'wavejson-light')
+  }
+)
+
 // store 的 positionMap 变化时重新绑定高亮（SVG 重新渲染了）
 watch(() => docStore.positionMap, bindEditorHighlight)
 
@@ -88,35 +100,33 @@ onUnmounted(() => {
   editor?.dispose()
 })
 
-// =================== WaveJSON 语言注册 ===================
+// =================== WaveJSON 语言定义 ===================
 
 function registerWaveJsonLanguage(): void {
-  // 注册语言 ID
+  // 避免重复注册
+  if (monaco.languages.getLanguages().some((l) => l.id === 'wavejson')) return
+
   monaco.languages.register({ id: 'wavejson' })
 
-  // 语法高亮（简单 tokenizer）
+  // 语法高亮 Tokenizer
   monaco.languages.setMonarchTokensProvider('wavejson', {
     tokenizer: {
       root: [
-        // 注释（JS 对象格式支持）
+        [/[{}[\]:,]/, 'delimiter'],
+        [/"(\w+)"\s*:/, 'keyword'],
+        [/'(\w+)'\s*:/, 'keyword'],
+        [/(\w+)\s*:/, 'keyword'],
+        [/"wave"\s*:\s*"/, { token: 'keyword', next: '@waveString' }],
+        [/'wave'\s*:\s*'/, { token: 'keyword', next: '@waveSingleString' }],
+        [/"[^"]*"/, 'string'],
+        [/'[^']*'/, 'string'],
+        [/-?\d+(\.\d+)?/, 'number'],
         [/\/\/.*$/, 'comment'],
         [/\/\*/, 'comment', '@comment'],
-        // 波形字符串高亮（wave 字段值中的字符）
-        [/"wave"\s*:\s*"/, { token: 'string', next: '@waveString' }],
-        [/'wave'\s*:\s*'/, { token: 'string', next: '@waveStringSingle' }],
-        // 字符串
-        [/"([^"\\]|\\.)*"/, 'string'],
-        [/'([^'\\]|\\.)*'/, 'string'],
-        // 数字
-        [/-?\d+(\.\d+)?/, 'number'],
-        // 关键字/字段名
-        [/(signal|name|wave|node|phase|period|config|hscale|data)(?=\s*:)/, 'keyword'],
-        // 标点
-        [/[{}[\],:]/, 'delimiter'],
+        [/\s+/, 'white'],
       ],
       waveString: [
-        // 波形字符颜色区分
-        [/[pPnN]/, 'wave-clock'],
+        [/[pPnNhHlL]/, 'wave-clock'],
         [/[01]/, 'wave-binary'],
         [/[xz]/, 'wave-unknown'],
         [/[=2-9]/, 'wave-data'],
@@ -124,8 +134,8 @@ function registerWaveJsonLanguage(): void {
         [/[.|]/, 'wave-dot'],
         [/"/, { token: 'string', next: '@pop' }],
       ],
-      waveStringSingle: [
-        [/[pPnN]/, 'wave-clock'],
+      waveSingleString: [
+        [/[pPnNhHlL]/, 'wave-clock'],
         [/[01]/, 'wave-binary'],
         [/[xz]/, 'wave-unknown'],
         [/[=2-9]/, 'wave-data'],
@@ -166,6 +176,34 @@ function registerWaveJsonLanguage(): void {
       'editor.lineHighlightBackground': '#161b22',
       'editor.selectionBackground': '#264f7840',
       'editorCursor.foreground': '#58a6ff',
+    },
+  })
+
+  // 浅色主题
+  monaco.editor.defineTheme('wavejson-light', {
+    base: 'vs',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '6e7781', fontStyle: 'italic' },
+      { token: 'keyword', foreground: '0550ae' },
+      { token: 'string', foreground: '0a3069' },
+      { token: 'number', foreground: '953800' },
+      { token: 'delimiter', foreground: '24292f' },
+      { token: 'wave-clock', foreground: '0969da', fontStyle: 'bold' },
+      { token: 'wave-binary', foreground: '1a7f37' },
+      { token: 'wave-unknown', foreground: 'cf222e' },
+      { token: 'wave-data', foreground: '953800' },
+      { token: 'wave-pull', foreground: '8250df' },
+      { token: 'wave-dot', foreground: '8c959f' },
+    ],
+    colors: {
+      'editor.background': '#ffffff',
+      'editor.foreground': '#1f2328',
+      'editorLineNumber.foreground': '#8c959f',
+      'editorLineNumber.activeForeground': '#1f2328',
+      'editor.lineHighlightBackground': '#f6f8fa',
+      'editor.selectionBackground': '#b6e3ff50',
+      'editorCursor.foreground': '#0969da',
     },
   })
 

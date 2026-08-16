@@ -20,6 +20,14 @@
         <button class="header-btn" @click="openFile" title="打开 (Ctrl+O)">打开</button>
         <button class="header-btn" @click="saveFile" title="保存 (Ctrl+S)">保存</button>
         <div class="header-divider" />
+        <button
+          class="header-btn header-btn--theme"
+          @click="themeStore.toggleTheme"
+          :title="`切换到${themeStore.currentTheme === 'light' ? '深色' : '浅色'}主题`"
+        >
+          {{ themeStore.currentTheme === 'light' ? '🌙 深色模式' : '☀ 浅色模式' }}
+        </button>
+        <div class="header-divider" />
         <div class="format-badge" :class="docStore.sourceFormat === 'json' ? 'format-badge--json' : 'format-badge--js'">
           {{ docStore.sourceFormat === 'json' ? 'JSON' : 'JS' }}
         </div>
@@ -73,13 +81,19 @@ import TemplatePanel from './components/TemplatePanel.vue'
 import ExportDialog from './components/ExportDialog.vue'
 import WaveCharPanel from './components/WaveCharPanel.vue'
 import { useDocumentStore } from './store/document'
+import { useThemeStore } from './store/theme'
 import type * as Monaco from 'monaco-editor'
 
 const docStore = useDocumentStore()
+const themeStore = useThemeStore()
 const editorInstance = ref<Monaco.editor.IStandaloneCodeEditor | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const showTemplateDialog = ref(false)
 const showExportDialog = ref(false)
+
+onMounted(() => {
+  themeStore.init()
+})
 
 function onEditorReady(editor: Monaco.editor.IStandaloneCodeEditor): void {
   editorInstance.value = editor

@@ -74,10 +74,10 @@ function insertChar(char: string): void {
   right: 16px;
   bottom: 32px;
   width: 240px;
-  background: rgba(22, 27, 34, 0.95);
+  background: var(--color-header-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(8px);
   z-index: 20;
   overflow: hidden;
@@ -90,7 +90,7 @@ function insertChar(char: string): void {
 
 .panel-header {
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--color-toolbar-bg);
   border-bottom: 1px solid var(--color-border);
   display: flex;
   justify-content: space-between;
