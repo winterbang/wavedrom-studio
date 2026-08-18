@@ -48,6 +48,8 @@ export function triggerEditorHighlight(
       highlightCycle(container, match.cycle)
     } else if (match.type === 'signal') {
       highlightSignal(container, match.signal)
+    } else if (match.type === 'node') {
+      highlightNode(container, match.nodeId)
     }
   })
 }
@@ -110,11 +112,21 @@ function highlightSignal(container: Element, signal: SignalPosition): void {
   }
 }
 
+/** 高亮 node 边沿对应的竖线 brick */
+function highlightNode(container: Element, nodeId: string): void {
+  const el = container.querySelector(`[data-node-id="${nodeId}"]`)
+  if (el) {
+    el.classList.add(HIGHLIGHT_CLASS)
+    activeElements.push(el)
+  }
+}
+
 // =================== 位置查找逻辑 ===================
 
 type FindResult =
   | { type: 'cycle'; cycle: CyclePosition; signal: SignalPosition }
   | { type: 'signal'; signal: SignalPosition }
+  | { type: 'node'; nodeId: string }
   | null
 
 /**
@@ -128,6 +140,12 @@ function findCycleByOffset(posMap: PositionMap, offset: number): FindResult {
       offset < signal.nameRange.endOffset - 1
     ) {
       return { type: 'signal', signal }
+    }
+
+    // 光标在 node 边沿标记上时，高亮同拍子的波形线
+    const nodeMarker = signal.nodeMarkers.find((marker) => marker.sourceOffset === offset)
+    if (nodeMarker) {
+      return { type: 'node', nodeId: `ws-node-${signal.signalIndex}-${nodeMarker.sourceIndex}` }
     }
 
     // wave 字符串值的内容范围（去掉两端引号）

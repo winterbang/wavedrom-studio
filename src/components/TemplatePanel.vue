@@ -28,7 +28,7 @@
             <div class="text-sm font-semibold text-[var(--color-text)]">{{ item.name }}</div>
             <div class="flex-1 text-xs leading-normal text-[var(--color-text-muted)]">{{ item.description }}</div>
             <div class="mt-1.5 flex justify-end">
-              <button class="cursor-pointer rounded border-none bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#0d1117] hover:brightness-110" @click="applyTemplate(item.code)">
+              <button class="cursor-pointer rounded border-none bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#0d1117] hover:brightness-110" @click="requestApply(item.code)">
                 应用模板
               </button>
             </div>
@@ -37,6 +37,17 @@
       </div>
     </div>
   </div>
+
+  <ConfirmDialog
+    :open="Boolean(pendingCode)"
+    title="应用模板"
+    message="应用新模板将覆盖当前编辑区内容，确定继续吗？"
+    confirm-text="应用"
+    cancel-text="取消"
+    danger
+    @confirm="confirmApply"
+    @cancel="pendingCode = null"
+  />
 </template>
 
 <script setup lang="ts">
@@ -44,6 +55,7 @@ import { ref, computed } from 'vue'
 import { X } from '@lucide/vue'
 import { PRESET_TEMPLATES } from '../templates/presets'
 import { useDocumentStore } from '../store/document'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -52,18 +64,31 @@ const emit = defineEmits<{
 const docStore = useDocumentStore()
 const categories = ['全部', '基础与时钟', '总线协议', '串行接口'] as const
 const currentCategory = ref<string>('全部')
+const pendingCode = ref<string | null>(null)
 
 const filteredTemplates = computed(() => {
   if (currentCategory.value === '全部') return PRESET_TEMPLATES
   return PRESET_TEMPLATES.filter((t) => t.category === currentCategory.value)
 })
 
-function applyTemplate(code: string): void {
-  if (docStore.isDirty && !confirm('应用新模板将覆盖当前编辑区内容，确认继续吗？')) {
+function requestApply(code: string): void {
+  if (docStore.isDirty) {
+    pendingCode.value = code
     return
   }
+  applyTemplate(code)
+}
+
+function applyTemplate(code: string): void {
   docStore.updateSource(code)
   docStore.triggerParse(code)
   emit('close')
+}
+
+function confirmApply(): void {
+  if (pendingCode.value) {
+    applyTemplate(pendingCode.value)
+  }
+  pendingCode.value = null
 }
 </script>

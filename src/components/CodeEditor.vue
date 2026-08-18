@@ -1,10 +1,32 @@
 <template>
-  <div class="h-full w-full" ref="editorContainerRef" />
+  <div class="relative h-full w-full">
+    <div class="h-full w-full" ref="editorContainerRef" />
+    <button
+      class="absolute right-3 top-3 z-20 rounded-md border border-[var(--color-border)] bg-[var(--color-header-bg)] p-2 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+      title="复制 JSON"
+      @click="copyJson"
+    >
+      <Copy :size="16" />
+    </button>
+    <div
+      v-if="copySuccess"
+      class="absolute right-3 top-14 z-30 rounded-md border border-[var(--color-border)] bg-[var(--color-header-bg)] px-3 py-2 text-xs text-[var(--color-text)] shadow-lg"
+    >
+      复制成功
+    </div>
+    <div
+      v-if="copyError"
+      class="absolute right-3 top-14 z-30 rounded-md border border-[var(--color-error)] bg-[var(--color-header-bg)] px-3 py-2 text-xs text-[var(--color-error)] shadow-lg"
+    >
+      复制失败
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import * as monaco from 'monaco-editor'
+import { Copy } from '@lucide/vue'
 import { useDocumentStore } from '../store/document'
 import { useThemeStore } from '../store/theme'
 import { bindEditorToPreview } from '../sync/editor-to-preview'
@@ -30,6 +52,8 @@ const editorContainerRef = ref<HTMLElement | null>(null)
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 let editorToPreviewDisposable: monaco.IDisposable | null = null
 let applyingTabSwitch = false
+const copySuccess = ref(false)
+const copyError = ref(false)
 
 // =================== 初始化 ===================
 
@@ -84,6 +108,22 @@ function bindEditorHighlight(): void {
     () => docStore.positionMap,
     () => document.getElementById('WaveDrom_Display_0')
   )
+}
+
+async function copyJson(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(docStore.source)
+    copySuccess.value = true
+    setTimeout(() => {
+      copySuccess.value = false
+    }, 2000)
+  } catch (error) {
+    console.error('[CodeEditor] 复制 JSON 失败:', error)
+    copyError.value = true
+    setTimeout(() => {
+      copyError.value = false
+    }, 2000)
+  }
 }
 
 // 监听主题变化更新 Monaco 主题

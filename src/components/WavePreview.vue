@@ -156,6 +156,16 @@ function injectDataAttributes(container: Element, positionMap: typeof docStore.p
       drawEl.insertBefore(wrapG, first)
       brickGroup.forEach((b) => wrapG.appendChild(b))
     })
+
+    // 给 node 边沿标记对应的首块 brick 打上高亮标识
+    signal.nodeMarkers.forEach((marker) => {
+      const cycle = signal.cycles.find((item) => item.sourceIndex === marker.sourceIndex)
+      if (!cycle) return
+      const edgeUse = uses[cycle.brickStart]
+      if (!edgeUse) return
+      edgeUse.setAttribute('data-node-id', `ws-node-${rawIdx}-${marker.sourceIndex}`)
+      edgeUse.setAttribute('data-node-char', marker.char)
+    })
   })
 }
 

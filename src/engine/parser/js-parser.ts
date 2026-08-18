@@ -3,7 +3,7 @@
  * 使用 acorn 保留 AST 位置信息，支持单引号、无引号键名、注释等
  */
 import * as acorn from 'acorn'
-import type { PositionMap, SignalPosition, CyclePosition } from './position-map'
+import type { PositionMap, SignalPosition, CyclePosition, NodeMarker } from './position-map'
 import {
   buildTextRange,
   resolveEffectiveChars,
@@ -64,9 +64,11 @@ export function parseJsObject(source: string): PositionMap {
     const props = (sigNode as AcornNode & { properties: AcornNode[] }).properties
     const nameProp = props.find((p: AcornNode) => getPropKeyName(p) === 'name')
     const waveProp = props.find((p: AcornNode) => getPropKeyName(p) === 'wave')
+    const nodeProp = props.find((p: AcornNode) => getPropKeyName(p) === 'node')
 
     const nameValueNode = nameProp ? (nameProp.value as AcornNode) : null
     const waveValueNode = waveProp ? (waveProp.value as AcornNode) : null
+    const nodeValueNode = nodeProp ? (nodeProp.value as AcornNode) : null
 
     const nameRange = nameValueNode
       ? buildTextRange(
@@ -84,6 +86,14 @@ export function parseJsObject(source: string): PositionMap {
         )
       : buildTextRange(source, 0, 0)
 
+    const nodeRange = nodeValueNode
+      ? buildTextRange(
+          source,
+          (nodeValueNode.start as number) - WRAP_OFFSET,
+          (nodeValueNode.end as number) - WRAP_OFFSET
+        )
+      : null
+
     // wave 字符串值起始（跳过引号）
     const waveStringStart = waveValueNode
       ? (waveValueNode.start as number) - WRAP_OFFSET + 1
@@ -93,6 +103,7 @@ export function parseJsObject(source: string): PositionMap {
     const brickLayout = computeBrickLayout(wave, period, phase)
     const cycles: CyclePosition[] = []
     const separatorOffsets: number[] = []
+    const nodeMarkers: NodeMarker[] = []
 
     for (let i = 0; i < wave.length; i++) {
       const char = wave[i]
@@ -118,6 +129,20 @@ export function parseJsObject(source: string): PositionMap {
       })
     }
 
+    if (nodeValueNode && typeof sigObj.node === 'string') {
+      const nodeString = sigObj.node as string
+      const nodeStringStart = (nodeValueNode.start as number) - WRAP_OFFSET + 1
+      for (let i = 0; i < nodeString.length; i += 1) {
+        if (nodeString[i] !== '.') {
+          nodeMarkers.push({
+            sourceIndex: i,
+            sourceOffset: nodeStringStart + i,
+            char: nodeString[i],
+          })
+        }
+      }
+    }
+
     signals.push({
       signalName: name,
       signalIndex: rawIndex,
@@ -127,6 +152,8 @@ export function parseJsObject(source: string): PositionMap {
       phase,
       cycles,
       separatorOffsets,
+      nodeRange,
+      nodeMarkers,
     })
   })
 

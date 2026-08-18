@@ -39,6 +39,12 @@ export interface CyclePosition {
   brickCount: number
 }
 
+export interface NodeMarker {
+  sourceIndex: number
+  sourceOffset: number
+  char: string
+}
+
 export interface SignalPosition {
   signalName: string
   /** 在原始 signal 数组中的绝对索引（包含空行/分组元素） */
@@ -54,6 +60,10 @@ export interface SignalPosition {
   cycles: CyclePosition[]
   /** wave 字符串中 | 分隔符的源码绝对偏移 */
   separatorOffsets: number[]
+  /** "node" 字段值在源码中的文本范围 */
+  nodeRange: TextRange | null
+  /** node 字段中非 "." 标记对应的源码位置 */
+  nodeMarkers: NodeMarker[]
 }
 
 export interface PositionMap {

@@ -3,7 +3,7 @@
  * 使用 json-source-map 保留精确的字节偏移信息
  */
 import jsonSourceMap from 'json-source-map'
-import type { PositionMap, SignalPosition, CyclePosition } from './position-map'
+import type { PositionMap, SignalPosition, CyclePosition, NodeMarker } from './position-map'
 import {
   buildTextRange,
   resolveEffectiveChars,
@@ -52,9 +52,11 @@ export function parseJson(source: string): PositionMap {
 
     const namePointerKey = `${signalPrefix}/name`
     const wavePointerKey = `${signalPrefix}/wave`
+    const nodePointerKey = `${signalPrefix}/node`
 
     const nameEntry = pointers[namePointerKey]
     const waveEntry = pointers[wavePointerKey]
+    const nodeEntry = pointers[nodePointerKey]
 
     const nameRange = nameEntry
       ? buildTextRange(source, nameEntry.value.pos, nameEntry.valueEnd.pos)
@@ -64,6 +66,10 @@ export function parseJson(source: string): PositionMap {
       ? buildTextRange(source, waveEntry.value.pos, waveEntry.valueEnd.pos)
       : buildTextRange(source, 0, 0)
 
+    const nodeRange = nodeEntry
+      ? buildTextRange(source, nodeEntry.value.pos, nodeEntry.valueEnd.pos)
+      : null
+
     // wave 字符串值的起始偏移（跳过开头的引号）
     const waveStringStart = waveEntry ? waveEntry.value.pos + 1 : 0
 
@@ -71,6 +77,7 @@ export function parseJson(source: string): PositionMap {
     const brickLayout = computeBrickLayout(wave, period, phase)
     const cycles: CyclePosition[] = []
     const separatorOffsets: number[] = []
+    const nodeMarkers: NodeMarker[] = []
 
     for (let i = 0; i < wave.length; i++) {
       const char = wave[i]
@@ -97,6 +104,20 @@ export function parseJson(source: string): PositionMap {
       })
     }
 
+    if (nodeEntry && typeof sigObj.node === 'string') {
+      const nodeString = sigObj.node as string
+      const nodeStringStart = nodeEntry.value.pos + 1
+      for (let i = 0; i < nodeString.length; i += 1) {
+        if (nodeString[i] !== '.') {
+          nodeMarkers.push({
+            sourceIndex: i,
+            sourceOffset: nodeStringStart + i,
+            char: nodeString[i],
+          })
+        }
+      }
+    }
+
     signals.push({
       signalName: name,
       signalIndex,
@@ -106,6 +127,8 @@ export function parseJson(source: string): PositionMap {
       phase,
       cycles,
       separatorOffsets,
+      nodeRange,
+      nodeMarkers,
     })
   })
 
