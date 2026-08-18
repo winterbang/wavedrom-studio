@@ -33,6 +33,10 @@ export interface CyclePosition {
   sourceOffset: number
   /** 对应 SVG <g> 元素的 data-wave-id（注入的标识符） */
   svgGroupId: string
+  /** 在渲染 SVG 中对应的起始 brick 下标 */
+  brickStart: number
+  /** 该周期占用的 brick 数量 */
+  brickCount: number
 }
 
 export interface SignalPosition {
@@ -48,6 +52,8 @@ export interface SignalPosition {
   /** 来自 phase 字段，默认 0 */
   phase: number
   cycles: CyclePosition[]
+  /** wave 字符串中 | 分隔符的源码绝对偏移 */
+  separatorOffsets: number[]
 }
 
 export interface PositionMap {

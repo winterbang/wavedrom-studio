@@ -1,6 +1,6 @@
 /**
  * 文档 Store
- * 管理 WaveJSON 内容、解析状态、渲染结果
+ * 管理多个 WaveJSON 文档、当前活动文档、解析状态与渲染结果
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
@@ -18,11 +18,103 @@ const DEFAULT_WAVEJSON = `{
   ]
 }`
 
+const STORAGE_KEY = 'wavedrom_studio_documents'
+const LEGACY_STORAGE_KEY = 'wavedrom_studio_document'
+
+interface TabDocument {
+  id: string
+  source: string
+  projectName: string
+  fileName: string | null
+  isDirty: boolean
+}
+
+interface PersistedDocuments {
+  activeId: string | null
+  tabs: TabDocument[]
+}
+
+function makeId(): string {
+  return `doc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+function createTab(): TabDocument {
+  return {
+    id: makeId(),
+    source: DEFAULT_WAVEJSON,
+    projectName: '未命名',
+    fileName: null,
+    isDirty: false,
+  }
+}
+
+function stripExtension(name: string): string {
+  return name.replace(/\.[^/.]+$/, '') || '未命名'
+}
+
+function loadPersisted(): PersistedDocuments {
+  const fallback = createTab()
+
+  try {
+    if (typeof localStorage === 'undefined') {
+      return { activeId: fallback.id, tabs: [fallback] }
+    }
+
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) {
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY)
+      if (legacyRaw) {
+        try {
+          const legacy = JSON.parse(legacyRaw) as Partial<TabDocument>
+          if (typeof legacy.source === 'string') {
+            const migrated = createTab()
+            migrated.source = legacy.source
+            migrated.projectName = typeof legacy.projectName === 'string' ? legacy.projectName : '未命名'
+            migrated.fileName = typeof legacy.fileName === 'string' ? legacy.fileName : null
+            return { activeId: migrated.id, tabs: [migrated] }
+          }
+        } catch {
+          // 忽略旧数据迁移异常
+        }
+      }
+      return { activeId: fallback.id, tabs: [fallback] }
+    }
+
+    const data = JSON.parse(raw) as Partial<PersistedDocuments>
+    const tabs = Array.isArray(data.tabs)
+      ? data.tabs
+          .filter((tab): tab is TabDocument => Boolean(tab && typeof tab.id === 'string' && typeof tab.source === 'string'))
+          .map((tab) => ({
+            id: tab.id,
+            source: tab.source,
+            projectName: typeof tab.projectName === 'string' ? tab.projectName : '未命名',
+            fileName: typeof tab.fileName === 'string' ? tab.fileName : null,
+            isDirty: Boolean(tab.isDirty),
+          }))
+      : []
+
+    if (tabs.length === 0) tabs.push(fallback)
+    const activeId = data.activeId && tabs.some((tab) => tab.id === data.activeId)
+      ? data.activeId
+      : tabs[0].id
+
+    return { activeId, tabs }
+  } catch {
+    return { activeId: fallback.id, tabs: [fallback] }
+  }
+}
+
 export const useDocumentStore = defineStore('document', () => {
   // =================== State ===================
 
+  const persisted = loadPersisted()
+  const tabs = ref<TabDocument[]>(persisted.tabs)
+  const activeTabId = ref<string>(persisted.activeId ?? persisted.tabs[0].id)
+
+  const activeTab = computed(() => tabs.value.find((tab) => tab.id === activeTabId.value) ?? tabs.value[0])
+
   /** 编辑器中的原始源码 */
-  const source = ref<string>(DEFAULT_WAVEJSON)
+  const source = ref<string>(activeTab.value.source)
 
   /** 上一次成功解析的 PositionMap */
   const positionMap = ref<PositionMap | null>(null)
@@ -40,10 +132,13 @@ export const useDocumentStore = defineStore('document', () => {
   const sourceFormat = ref<'json' | 'js-object'>('json')
 
   /** 文件名（null 表示未保存的新文件） */
-  const fileName = ref<string | null>(null)
+  const fileName = ref<string | null>(activeTab.value.fileName)
+
+  /** 可编辑的项目名称（用于标题栏展示与导出文件名） */
+  const projectName = ref<string>(activeTab.value.projectName)
 
   /** 是否有未保存的修改 */
-  const isDirty = ref(false)
+  const isDirty = ref(activeTab.value.isDirty)
 
   // =================== Computed ===================
 
@@ -53,26 +148,50 @@ export const useDocumentStore = defineStore('document', () => {
   /** 最大周期数 */
   const maxCycles = computed(() => {
     if (!positionMap.value) return 0
-    return Math.max(0, ...positionMap.value.signals.map((s) => s.cycles.length))
+    return Math.max(0, ...positionMap.value.signals.map((signal) => signal.cycles.length))
   })
 
   /** 文档标题 */
   const title = computed(() => {
-    const name = fileName.value ?? '未命名'
+    const name = projectName.value
     return isDirty.value ? `${name} ●` : name
   })
 
   // =================== Actions ===================
 
-  /**
-   * 更新源码（编辑器内容变化时调用）
-   * 立即更新 source，300ms 防抖后触发解析
-   */
-  const updateSource = debounce((newSource: string) => {
-    source.value = newSource
-    isDirty.value = true
+  const debouncedParse = debounce((newSource: string) => {
     triggerParse(newSource)
   }, 300)
+
+  function syncActiveTabMeta(): void {
+    const tab = activeTab.value
+    if (!tab) return
+    tab.source = source.value
+    tab.projectName = projectName.value
+    tab.fileName = fileName.value
+    tab.isDirty = isDirty.value
+  }
+
+  function persist(): void {
+    syncActiveTabMeta()
+    try {
+      if (typeof localStorage === 'undefined') return
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        activeId: activeTabId.value,
+        tabs: tabs.value,
+      }))
+    } catch {
+      // 忽略存储异常
+    }
+  }
+
+  /** 更新源码：立即写入状态，仅解析/渲染做防抖 */
+  function updateSource(newSource: string): void {
+    source.value = newSource
+    isDirty.value = true
+    persist()
+    debouncedParse(newSource)
+  }
 
   /** 立即触发解析（不经过防抖） */
   function triggerParse(src: string): void {
@@ -97,33 +216,83 @@ export const useDocumentStore = defineStore('document', () => {
     triggerParse(source.value)
   }
 
-  // Store 实例化时立即解析默认内容
-  init()
-
   /** 打开文件内容 */
   function openFile(content: string, name: string): void {
     source.value = content
     fileName.value = name
+    projectName.value = stripExtension(name)
     isDirty.value = false
+    persist()
     triggerParse(content)
   }
 
   /** 标记已保存 */
   function markSaved(name?: string): void {
-    if (name) fileName.value = name
+    if (name) {
+      fileName.value = name
+      projectName.value = stripExtension(name)
+    }
     isDirty.value = false
+    persist()
   }
 
-  /** 新建文件 */
-  function newFile(): void {
-    source.value = DEFAULT_WAVEJSON
-    fileName.value = null
-    isDirty.value = false
-    triggerParse(DEFAULT_WAVEJSON)
+  /** 修改项目名称 */
+  function setProjectName(name: string): void {
+    const trimmed = name.trim()
+    projectName.value = trimmed || '未命名'
+    persist()
+  }
+
+  /** 新建标签页 */
+  function addTab(): void {
+    const tab = createTab()
+    tabs.value.push(tab)
+    switchToTab(tab.id)
+  }
+
+  /** 切换到指定标签页 */
+  function switchToTab(id: string): void {
+    if (id === activeTabId.value) return
+    const target = tabs.value.find((tab) => tab.id === id)
+    if (!target) return
+
+    syncActiveTabMeta()
+    activeTabId.value = id
+    source.value = target.source
+    projectName.value = target.projectName
+    fileName.value = target.fileName
+    isDirty.value = target.isDirty
+
+    persist()
+    triggerParse(source.value)
+  }
+
+  /** 关闭指定标签页 */
+  function closeTab(id: string): void {
+    if (tabs.value.length <= 1) return
+    const index = tabs.value.findIndex((tab) => tab.id === id)
+    if (index === -1) return
+
+    tabs.value.splice(index, 1)
+
+    if (activeTabId.value === id) {
+      const nextIndex = Math.min(index, tabs.value.length - 1)
+      const next = tabs.value[nextIndex]
+      activeTabId.value = next.id
+      source.value = next.source
+      projectName.value = next.projectName
+      fileName.value = next.fileName
+      isDirty.value = next.isDirty
+      triggerParse(source.value)
+    }
+
+    persist()
   }
 
   return {
     // State
+    tabs,
+    activeTabId,
     source,
     positionMap,
     waveData,
@@ -131,6 +300,7 @@ export const useDocumentStore = defineStore('document', () => {
     isParsing,
     sourceFormat,
     fileName,
+    projectName,
     isDirty,
     // Computed
     signalCount,
@@ -142,6 +312,9 @@ export const useDocumentStore = defineStore('document', () => {
     init,
     openFile,
     markSaved,
-    newFile,
+    setProjectName,
+    addTab,
+    switchToTab,
+    closeTab,
   }
 })

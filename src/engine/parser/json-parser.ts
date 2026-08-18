@@ -9,6 +9,7 @@ import {
   resolveEffectiveChars,
   makeSvgGroupId,
 } from './position-map'
+import { computeBrickLayout } from './brick-layout'
 
 interface JsonPointerEntry {
   value: { line: number; column: number; pos: number }
@@ -67,16 +68,22 @@ export function parseJson(source: string): PositionMap {
     const waveStringStart = waveEntry ? waveEntry.value.pos + 1 : 0
 
     const effectiveChars = resolveEffectiveChars(wave)
+    const brickLayout = computeBrickLayout(wave, period, phase)
     const cycles: CyclePosition[] = []
+    const separatorOffsets: number[] = []
 
     for (let i = 0; i < wave.length; i++) {
       const char = wave[i]
-      // 跳过 | 分隔符（不映射到单独周期）
-      if (char === '|') continue
+      // | 分隔符不生成独立周期，但记录其源码偏移用于高亮定位
+      if (char === '|') {
+        separatorOffsets.push(waveStringStart + i)
+        continue
+      }
 
       const sourceIndex = i
-      const visualIndex = Math.round(sourceIndex * period + Math.floor(phase))
       const sourceOffset = waveStringStart + i
+      const brick = brickLayout[i]
+      const visualIndex = Math.round(sourceIndex * period + Math.floor(phase))
 
       cycles.push({
         sourceIndex,
@@ -84,7 +91,9 @@ export function parseJson(source: string): PositionMap {
         char,
         effectiveChar: effectiveChars[i],
         sourceOffset,
-        svgGroupId: makeSvgGroupId(signalIndex, visualIndex),
+        svgGroupId: makeSvgGroupId(signalIndex, brick.groupIndex),
+        brickStart: brick.start,
+        brickCount: brick.count,
       })
     }
 
@@ -96,6 +105,7 @@ export function parseJson(source: string): PositionMap {
       period,
       phase,
       cycles,
+      separatorOffsets,
     })
   })
 

@@ -22,12 +22,12 @@ class HighlightManager {
   /**
    * 执行高亮操作，自动加锁防止重入
    */
-  withLock(source: HighlightSource, fn: () => void): void {
+  async withLock(source: HighlightSource, fn: () => void | Promise<void>): Promise<void> {
     if (this._locked) return
     this._locked = true
     this._source = source
     try {
-      fn()
+      await fn()
     } finally {
       this._locked = false
       this._source = 'none'

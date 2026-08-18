@@ -1,5 +1,5 @@
 <template>
-  <div class="code-editor" ref="editorContainerRef" />
+  <div class="h-full w-full" ref="editorContainerRef" />
 </template>
 
 <script setup lang="ts">
@@ -9,7 +9,16 @@ import { useDocumentStore } from '../store/document'
 import { useThemeStore } from '../store/theme'
 import { bindEditorToPreview } from '../sync/editor-to-preview'
 
+// Monaco Worker 配置（Vite 环境）
+import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker'
+import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker.js?worker'
 
+self.MonacoEnvironment = {
+  getWorker(_: string, label: string) {
+    if (label === 'json') return new jsonWorker()
+    return new editorWorker()
+  },
+}
 
 const emit = defineEmits<{
   (e: 'ready', editor: monaco.editor.IStandaloneCodeEditor): void
@@ -20,6 +29,7 @@ const themeStore = useThemeStore()
 const editorContainerRef = ref<HTMLElement | null>(null)
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 let editorToPreviewDisposable: monaco.IDisposable | null = null
+let applyingTabSwitch = false
 
 // =================== 初始化 ===================
 
@@ -55,6 +65,7 @@ onMounted(async () => {
 
   // 内容变化 → 更新 store（带防抖）
   editor.onDidChangeModelContent(() => {
+    if (applyingTabSwitch) return
     const value = editor!.getValue()
     docStore.updateSource(value)
   })
@@ -83,11 +94,20 @@ watch(
   }
 )
 
+// store 的 positionMap 变化时重新绑定高亮（SVG 重新渲染了）
+watch(() => docStore.positionMap, bindEditorHighlight)
+
+// 切换文档时同步 Monaco 内容
+watch(() => docStore.activeTabId, () => {
+  if (!editor) return
+  applyingTabSwitch = true
+  editor.setValue(docStore.source)
+  applyingTabSwitch = false
+})
+
 onUnmounted(() => {
   editorToPreviewDisposable?.dispose()
-  editorToPreviewDisposable = null
   editor?.dispose()
-  editor = null
 })
 
 // =================== WaveJSON 语言定义 ===================
@@ -270,10 +290,3 @@ const WAVE_CHAR_INFO: Record<string, { description: string; preview: string }> =
   l: { description: '低电平（时钟风格，相当于 0）', preview: '___' },
 }
 </script>
-
-<style scoped>
-.code-editor {
-  width: 100%;
-  height: 100%;
-}
-</style>

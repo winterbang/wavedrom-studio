@@ -1,25 +1,18 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 
 // Monaco Editor 需要特殊处理 worker
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
     },
   },
-  server: {
-    host: '0.0.0.0',
-    port: 5173,
-  },
   optimizeDeps: {
-    include: [
-      'monaco-editor',
-      'json-source-map',
-      'acorn',
-    ],
+    exclude: ['monaco-editor'],
   },
   build: {
     rollupOptions: {

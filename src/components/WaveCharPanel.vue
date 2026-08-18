@@ -1,20 +1,20 @@
 <template>
-  <div class="wave-char-panel" :class="{ 'wave-char-panel--collapsed': isCollapsed }">
-    <div class="panel-header" @click="isCollapsed = !isCollapsed">
-      <span class="panel-title">波形字符速查</span>
-      <span class="panel-toggle">{{ isCollapsed ? '▲ 展开' : '▼ 收起' }}</span>
+  <div class="absolute bottom-8 right-4 z-20 overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-header-bg)] shadow-xl backdrop-blur-md transition-all duration-200" :class="isCollapsed ? 'w-[140px]' : 'w-[240px]'">
+    <div class="flex cursor-pointer select-none items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-toolbar-bg)] px-3 py-2" @click="isCollapsed = !isCollapsed">
+      <span class="text-xs font-semibold text-[var(--color-text)]">波形字符速查</span>
+      <span class="text-[11px] text-[var(--color-text-muted)]">{{ isCollapsed ? '▲ 展开' : '▼ 收起' }}</span>
     </div>
 
-    <div v-show="!isCollapsed" class="panel-content">
+    <div v-show="!isCollapsed" class="grid max-h-[220px] grid-cols-2 gap-1 overflow-y-auto p-2">
       <div
         v-for="item in CHAR_LIST"
         :key="item.char"
-        class="char-item"
+        class="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 hover:bg-[rgba(88,166,255,0.15)]"
         :title="item.desc + ' (点击插入)'"
         @click="insertChar(item.char)"
       >
-        <span class="char-badge">{{ item.char }}</span>
-        <span class="char-name">{{ item.name }}</span>
+        <span class="min-w-[20px] rounded bg-[rgba(88,166,255,0.12)] px-1.5 py-px text-center font-mono text-xs font-bold text-[var(--color-accent)]">{{ item.char }}</span>
+        <span class="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] text-[var(--color-text-muted)]">{{ item.name }}</span>
       </div>
     </div>
   </div>
@@ -67,89 +67,3 @@ function insertChar(char: string): void {
   props.editor.focus()
 }
 </script>
-
-<style scoped>
-.wave-char-panel {
-  position: absolute;
-  right: 16px;
-  bottom: 32px;
-  width: 240px;
-  background: var(--color-header-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(8px);
-  z-index: 20;
-  overflow: hidden;
-  transition: all 0.2s ease;
-}
-
-.wave-char-panel--collapsed {
-  width: 140px;
-}
-
-.panel-header {
-  padding: 8px 12px;
-  background: var(--color-toolbar-bg);
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  user-select: none;
-}
-
-.panel-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.panel-toggle {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.panel-content {
-  padding: 8px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.char-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.char-item:hover {
-  background: rgba(88, 166, 255, 0.15);
-}
-
-.char-badge {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-accent);
-  background: rgba(88, 166, 255, 0.12);
-  padding: 1px 6px;
-  border-radius: 3px;
-  min-width: 20px;
-  text-align: center;
-}
-
-.char-name {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-</style>

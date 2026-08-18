@@ -1,36 +1,36 @@
 <template>
-  <div class="export-modal" @click.self="$emit('close')">
-    <div class="export-dialog">
-      <div class="dialog-header">
-        <h3>导出时序图</h3>
-        <button class="close-btn" @click="$emit('close')">✕</button>
+  <div class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/65 backdrop-blur-sm" @click.self="$emit('close')">
+    <div class="flex max-w-[92vw] flex-col overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-header-bg)] shadow-2xl" style="width:500px">
+      <div class="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3.5">
+        <h3 class="text-[15px] font-semibold text-[var(--color-text)]">导出时序图</h3>
+        <button class="cursor-pointer border-none bg-transparent p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)]" @click="$emit('close')"><X :size="16" /></button>
       </div>
 
-      <div class="dialog-body">
-        <div class="export-section">
-          <div class="section-title">导出为矢量图 (SVG)</div>
-          <div class="section-desc">无损缩放，适合嵌入 Word、Markdown 或设计文档</div>
-          <div class="action-row">
-            <button class="btn btn-secondary" @click="copySvg">复制 SVG 代码</button>
-            <button class="btn btn-primary" @click="downloadSvg">下载 SVG 文件</button>
+      <div class="flex flex-col gap-4 p-5">
+        <div class="flex flex-col gap-2">
+          <div class="text-sm font-semibold text-[var(--color-text)]">导出为矢量图 (SVG)</div>
+          <div class="text-xs text-[var(--color-text-muted)]">无损缩放，适合嵌入 Word、Markdown 或设计文档</div>
+          <div class="mt-1.5 flex justify-end gap-2.5">
+            <button class="rounded border border-[var(--color-border)] bg-[var(--color-chip-bg)] px-3.5 py-1.5 text-xs text-[var(--color-text)] hover:bg-[var(--color-btn-hover)]" @click="copySvg">复制 SVG 代码</button>
+            <button class="rounded border border-[var(--color-accent)] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[#0d1117] hover:brightness-110" @click="downloadSvg">下载 SVG 文件</button>
           </div>
         </div>
 
-        <div class="divider" />
+        <div class="h-px bg-[var(--color-border)]" />
 
-        <div class="export-section">
-          <div class="section-title">导出为位图 (PNG)</div>
-          <div class="section-desc">高清光栅图，适合 PPT 演讲和即时通讯分享</div>
-          <div class="form-row">
+        <div class="flex flex-col gap-2">
+          <div class="text-sm font-semibold text-[var(--color-text)]">导出为位图 (PNG)</div>
+          <div class="text-xs text-[var(--color-text-muted)]">高清光栅图，适合 PPT 演讲和即时通讯分享</div>
+          <div class="mt-1 flex items-center gap-3 text-[13px] text-[var(--color-text)]">
             <label>缩放分辨率：</label>
-            <div class="radio-group">
-              <label><input type="radio" value="1" v-model="scale" /> 1x (标准)</label>
-              <label><input type="radio" value="2" v-model="scale" /> 2x (高清)</label>
-              <label><input type="radio" value="4" v-model="scale" /> 4x (超清)</label>
+            <div class="flex gap-3">
+              <label class="flex cursor-pointer items-center gap-1"><input type="radio" value="1" v-model="scale" /> 1x (标准)</label>
+              <label class="flex cursor-pointer items-center gap-1"><input type="radio" value="2" v-model="scale" /> 2x (高清)</label>
+              <label class="flex cursor-pointer items-center gap-1"><input type="radio" value="4" v-model="scale" /> 4x (超清)</label>
             </div>
           </div>
-          <div class="action-row">
-            <button class="btn btn-primary" :disabled="isExporting" @click="downloadPng">
+          <div class="mt-1.5 flex justify-end">
+            <button class="rounded border border-[var(--color-accent)] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[#0d1117] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50" :disabled="isExporting" @click="downloadPng">
               {{ isExporting ? '生成中...' : '下载 PNG 图片' }}
             </button>
           </div>
@@ -42,6 +42,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { X } from '@lucide/vue'
 import { useDocumentStore } from '../store/document'
 
 const emit = defineEmits<{
@@ -60,6 +61,11 @@ function getSvgString(): string {
   const svg = getSvgElement()
   if (!svg) return ''
   return new XMLSerializer().serializeToString(svg)
+}
+
+function getExportBaseName(): string {
+  const raw = docStore.projectName || 'waveform'
+  return raw.trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '_') || 'waveform'
 }
 
 async function copySvg(): Promise<void> {
@@ -82,7 +88,7 @@ function downloadSvg(): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = (docStore.fileName ? docStore.fileName.replace(/\.[^/.]+$/, '') : 'waveform') + '.svg'
+  a.download = `${getExportBaseName()}.svg`
   a.click()
   URL.revokeObjectURL(url)
   emit('close')
@@ -134,7 +140,7 @@ async function downloadPng(): Promise<void> {
           const pngUrl = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = pngUrl
-          a.download = (docStore.fileName ? docStore.fileName.replace(/\.[^/.]+$/, '') : 'waveform') + `@${scaleFactor}x.png`
+          a.download = `${getExportBaseName()}@${scaleFactor}x.png`
           a.click()
           URL.revokeObjectURL(pngUrl)
           resolve()
@@ -154,147 +160,3 @@ async function downloadPng(): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.export-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  backdrop-filter: blur(2px);
-}
-
-.export-dialog {
-  width: 500px;
-  max-width: 92vw;
-  background: var(--color-header-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.dialog-header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.dialog-header h3 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.close-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px;
-}
-
-.close-btn:hover {
-  color: var(--color-text);
-}
-
-.dialog-body {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.export-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.section-desc {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.form-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: var(--color-text);
-  margin-top: 4px;
-}
-
-.radio-group {
-  display: flex;
-  gap: 12px;
-}
-
-.radio-group label {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.action-row {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 6px;
-}
-
-.divider {
-  height: 1px;
-  background: var(--color-border);
-}
-
-.btn {
-  padding: 6px 14px;
-  font-size: 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  border: 1px solid var(--color-border);
-  transition: all 0.15s;
-}
-
-.btn-secondary {
-  background: var(--color-chip-bg);
-  color: var(--color-text);
-}
-
-.btn-secondary:hover {
-  background: var(--color-btn-hover);
-  border-color: var(--color-text-muted);
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: #0d1117;
-  font-weight: 600;
-  border-color: var(--color-accent);
-}
-
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.1);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-</style>

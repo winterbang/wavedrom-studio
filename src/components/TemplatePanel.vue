@@ -1,34 +1,34 @@
 <template>
-  <div class="template-modal" @click.self="$emit('close')">
-    <div class="template-dialog">
-      <div class="dialog-header">
-        <h3>时序图模板库</h3>
-        <button class="close-btn" @click="$emit('close')">✕</button>
+  <div class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/65 backdrop-blur-sm" @click.self="$emit('close')">
+    <div class="flex max-h-[85vh] max-w-[92vw] flex-col overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-header-bg)] shadow-2xl" style="width:720px">
+      <div class="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3.5">
+        <h3 class="text-[15px] font-semibold text-[var(--color-text)]">时序图模板库</h3>
+        <button class="cursor-pointer border-none bg-transparent p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)]" @click="$emit('close')"><X :size="16" /></button>
       </div>
 
-      <div class="dialog-body">
-        <div class="category-tabs">
+      <div class="flex flex-col gap-4 overflow-y-auto p-5">
+        <div class="flex gap-2">
           <button
             v-for="cat in categories"
             :key="cat"
-            class="tab-btn"
-            :class="{ active: currentCategory === cat }"
+            class="rounded border border-[var(--color-border)] bg-[var(--color-chip-bg)] px-3 py-1.5 text-[13px] text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:bg-[rgba(88,166,255,0.15)] hover:text-[var(--color-accent)]"
+            :class="currentCategory === cat ? 'border-[var(--color-accent)] bg-[rgba(88,166,255,0.15)] text-[var(--color-accent)]' : ''"
             @click="currentCategory = cat"
           >
             {{ cat }}
           </button>
         </div>
 
-        <div class="template-grid">
+        <div class="grid gap-3.5" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
           <div
             v-for="item in filteredTemplates"
             :key="item.id"
-            class="template-card"
+            class="flex flex-col gap-2 rounded border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5 hover:border-[var(--color-accent)]"
           >
-            <div class="card-title">{{ item.name }}</div>
-            <div class="card-desc">{{ item.description }}</div>
-            <div class="card-actions">
-              <button class="btn btn-primary" @click="applyTemplate(item.code)">
+            <div class="text-sm font-semibold text-[var(--color-text)]">{{ item.name }}</div>
+            <div class="flex-1 text-xs leading-normal text-[var(--color-text-muted)]">{{ item.description }}</div>
+            <div class="mt-1.5 flex justify-end">
+              <button class="cursor-pointer rounded border-none bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#0d1117] hover:brightness-110" @click="applyTemplate(item.code)">
                 应用模板
               </button>
             </div>
@@ -41,6 +41,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { X } from '@lucide/vue'
 import { PRESET_TEMPLATES } from '../templates/presets'
 import { useDocumentStore } from '../store/document'
 
@@ -66,144 +67,3 @@ function applyTemplate(code: string): void {
   emit('close')
 }
 </script>
-
-<style scoped>
-.template-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  backdrop-filter: blur(2px);
-}
-
-.template-dialog {
-  width: 720px;
-  max-width: 92vw;
-  max-height: 85vh;
-  background: var(--color-header-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.dialog-header {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.dialog-header h3 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.close-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px;
-}
-
-.close-btn:hover {
-  color: var(--color-text);
-}
-
-.dialog-body {
-  padding: 16px 20px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.category-tabs {
-  display: flex;
-  gap: 8px;
-}
-
-.tab-btn {
-  padding: 5px 12px;
-  font-size: 13px;
-  background: var(--color-chip-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tab-btn.active, .tab-btn:hover {
-  background: rgba(88, 166, 255, 0.15);
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.template-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
-}
-
-.template-card {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: border-color 0.15s;
-}
-
-.template-card:hover {
-  border-color: var(--color-accent);
-}
-
-.card-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.card-desc {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  line-height: 1.4;
-  flex: 1;
-}
-
-.card-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 6px;
-}
-
-.btn {
-  padding: 5px 12px;
-  font-size: 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  border: none;
-}
-
-.btn-primary {
-  background: var(--color-accent);
-  color: #0d1117;
-  font-weight: 600;
-}
-
-.btn-primary:hover {
-  filter: brightness(1.1);
-}
-</style>

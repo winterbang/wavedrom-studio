@@ -15,6 +15,7 @@ let activeElements: Element[] = []
 
 /**
  * 主动触发一次编辑器当前光标到预览图的高亮
+ * 在波形重新渲染后调用，避免增删字符后高亮丢失
  */
 export function triggerEditorHighlight(
   editor: Monaco.editor.IStandaloneCodeEditor | null,
@@ -67,14 +68,11 @@ export function bindEditorToPreview(
     triggerEditorHighlight(editor, getPositionMap, getPreviewContainer)
   }, 50)
 
-  // 绑定时立即刷新一次当前高亮
-  triggerEditorHighlight(editor, getPositionMap, getPreviewContainer)
-
   return editor.onDidChangeCursorPosition(handler)
 }
 
-/** 清除所有高亮并释放 DOM 引用 */
-export function clearHighlights(container: Element | null): void {
+/** 清除所有高亮 */
+function clearHighlights(container: Element | null): void {
   activeElements.forEach((el) => {
     el.classList.remove(HIGHLIGHT_CLASS, SIGNAL_HIGHLIGHT_CLASS)
   })
@@ -132,12 +130,16 @@ function findCycleByOffset(posMap: PositionMap, offset: number): FindResult {
       return { type: 'signal', signal }
     }
 
-    // 检查是否在 wave 字段的具体波形字符上（严格精确匹配，光标在最后一个字符后不高亮）
-    for (const cycle of signal.cycles) {
-      if (offset === cycle.sourceOffset) {
-        return { type: 'cycle', cycle, signal }
-      }
-    }
+    // wave 字符串值的内容范围（去掉两端引号）
+    const waveContentStart = signal.waveRange.startOffset + 1
+    const waveContentEnd = signal.waveRange.endOffset - 1
+
+    // 光标在结尾引号处或范围外时不高亮
+    if (offset < waveContentStart || offset >= waveContentEnd) continue
+
+    // 只高亮光标正对字符对应的节拍
+    const exact = signal.cycles.find((cycle) => cycle.sourceOffset === offset)
+    if (exact) return { type: 'cycle', cycle: exact, signal }
   }
   return null
 }

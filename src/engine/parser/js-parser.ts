@@ -9,6 +9,7 @@ import {
   resolveEffectiveChars,
   makeSvgGroupId,
 } from './position-map'
+import { computeBrickLayout } from './brick-layout'
 
 type AcornNode = acorn.Node & Record<string, unknown>
 
@@ -89,15 +90,21 @@ export function parseJsObject(source: string): PositionMap {
       : 0
 
     const effectiveChars = resolveEffectiveChars(wave)
+    const brickLayout = computeBrickLayout(wave, period, phase)
     const cycles: CyclePosition[] = []
+    const separatorOffsets: number[] = []
 
     for (let i = 0; i < wave.length; i++) {
       const char = wave[i]
-      if (char === '|') continue
+      if (char === '|') {
+        separatorOffsets.push(waveStringStart + i)
+        continue
+      }
 
       const sourceIndex = i
-      const visualIndex = Math.round(sourceIndex * period + Math.floor(phase))
       const sourceOffset = waveStringStart + i
+      const brick = brickLayout[i]
+      const visualIndex = Math.round(sourceIndex * period + Math.floor(phase))
 
       cycles.push({
         sourceIndex,
@@ -105,7 +112,9 @@ export function parseJsObject(source: string): PositionMap {
         char,
         effectiveChar: effectiveChars[i],
         sourceOffset,
-        svgGroupId: makeSvgGroupId(rawIndex, visualIndex),
+        svgGroupId: makeSvgGroupId(rawIndex, brick.groupIndex),
+        brickStart: brick.start,
+        brickCount: brick.count,
       })
     }
 
@@ -117,6 +126,7 @@ export function parseJsObject(source: string): PositionMap {
       period,
       phase,
       cycles,
+      separatorOffsets,
     })
   })
 

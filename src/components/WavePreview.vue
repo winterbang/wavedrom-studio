@@ -1,53 +1,33 @@
 <template>
-  <div class="wave-preview" ref="containerRef">
-    <!-- 工具栏 -->
-    <div class="wave-preview__toolbar">
-      <button class="toolbar-btn" @click="zoomOut" title="缩小">－</button>
-      <span class="toolbar-zoom" @click="resetZoom">{{ Math.round(zoom * 100) }}%</span>
-      <button class="toolbar-btn" @click="zoomIn" title="放大">＋</button>
-      <button class="toolbar-btn toolbar-btn--text" @click="fitWidth" title="适应宽度">适应宽度</button>
-      <div class="toolbar-spacer" />
-      <span v-if="docStore.parseError" class="toolbar-error">
-        ⚠ {{ docStore.parseError }}
-      </span>
-      <span v-else-if="docStore.signalCount > 0" class="toolbar-info">
-        {{ docStore.signalCount }} 信号 · {{ docStore.maxCycles }} 周期
-      </span>
-    </div>
-
+  <div class="relative flex h-full flex-col overflow-hidden bg-[var(--color-preview-bg)]" ref="containerRef">
     <!-- SVG 滚动视口 -->
     <div
-      class="wave-preview__viewport"
+      class="box-border h-full w-full flex-1 overflow-x-auto overflow-y-auto bg-white p-0"
       ref="viewportRef"
       @wheel="onWheel"
     >
       <div
-        class="wave-preview__stage"
-        ref="canvasRef"
+        id="WaveDrom_Display_0"
+        ref="waveDisplayRef"
+        class="inline-flex min-h-full min-w-full flex-col items-start"
         :style="{ transform: `scale(${zoom})`, transformOrigin: 'top left' }"
       >
-        <!-- wavedrom 渲染卡片容器（纯白背景高对比度） -->
-        <div
-          id="WaveDrom_Display_0"
-          ref="waveDisplayRef"
-          class="wave-display-card"
-        />
-
         <!-- 空状态 -->
-        <div v-if="!hasContent" class="wave-preview__empty">
-          <div class="wave-preview__empty-icon">〜</div>
+        <div v-if="!hasContent" class="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--color-text-muted)]">
+          <div class="text-5xl opacity-30">〜</div>
           <p>在下方编辑器中输入 WaveJSON</p>
         </div>
       </div>
     </div>
+
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useDocumentStore } from '../store/document'
-import { bindPreviewToEditor, clearAllDecorations } from '../sync/preview-to-editor'
-import { triggerEditorHighlight, clearHighlights } from '../sync/editor-to-preview'
+import { bindPreviewToEditor } from '../sync/preview-to-editor'
+import { triggerEditorHighlight } from '../sync/editor-to-preview'
 import type * as Monaco from 'monaco-editor'
 
 const props = defineProps<{
@@ -56,15 +36,14 @@ const props = defineProps<{
 
 const docStore = useDocumentStore()
 const containerRef = ref<HTMLElement | null>(null)
-const canvasRef = ref<HTMLElement | null>(null)
 const waveDisplayRef = ref<HTMLElement | null>(null)
 const zoom = ref(1)
 
+const hasContent = computed(() => docStore.signalCount > 0 && !docStore.parseError)
+
 let cleanupPreviewSync: (() => void) | null = null
 
-const hasContent = computed(() => docStore.signalCount > 0)
-
-// =================== WaveDrom 渲染 ===================
+// =================== 渲染 ===================
 
 /**
  * 触发 wavedrom 渲染
@@ -80,9 +59,6 @@ async function render(): Promise<void> {
     console.warn('[WavePreview] WaveDrom.RenderWaveForm 未就绪')
     return
   }
-
-  // 重绘前先清空并释放所有旧 DOM 节点的高亮引用，防止内存泄漏
-  clearHighlights(waveDisplayRef.value)
 
   try {
     const rawData = docStore.waveData as Record<string, unknown>
@@ -138,15 +114,16 @@ function injectDataAttributes(container: Element, positionMap: typeof docStore.p
     const uses = Array.from(drawEl.querySelectorAll('use'))
     if (!uses.length) return
 
-    const bricksPerChar = Math.max(1, Math.round(signal.period * 2))
+    const wrappedGroups = new Set<string>()
 
-    signal.cycles.forEach((cycle, idx) => {
-      const startBrick = idx * bricksPerChar
-      const brickGroup = uses.slice(startBrick, startBrick + bricksPerChar)
+    signal.cycles.forEach((cycle) => {
+      if (wrappedGroups.has(cycle.svgGroupId)) return
+      const brickGroup = uses.slice(cycle.brickStart, cycle.brickStart + cycle.brickCount)
       if (!brickGroup.length) return
 
       // 避免重复包装
       if (brickGroup[0].parentElement?.classList.contains('wave-cycle')) return
+      wrappedGroups.add(cycle.svgGroupId)
 
       const wrapG = document.createElementNS('http://www.w3.org/2000/svg', 'g')
       wrapG.setAttribute('data-wave-id', cycle.svgGroupId)
@@ -167,41 +144,32 @@ function injectDataAttributes(container: Element, positionMap: typeof docStore.p
 // 监听 waveData 变化，重新渲染
 watch(() => docStore.waveData, render, { immediate: true })
 
-// 编辑器实例就绪或变更时，绑定 preview→editor 同步
+// 监听 positionMap 变化，重新绑定 preview→editor 同步
 watch(
-  () => props.editor,
-  (editor) => {
-    if (cleanupPreviewSync) {
-      cleanupPreviewSync()
-      cleanupPreviewSync = null
-    }
-    if (containerRef.value && editor) {
+  () => docStore.positionMap,
+  () => {
+    if (cleanupPreviewSync) cleanupPreviewSync()
+    if (containerRef.value && props.editor) {
       cleanupPreviewSync = bindPreviewToEditor(
         containerRef.value,
         () => props.editor,
         () => docStore.positionMap
       )
     }
-  },
-  { immediate: true }
+  }
 )
 
-// =================== 缩放 ===================
-
-function zoomIn(): void { zoom.value = Math.min(3, zoom.value + 0.1) }
-function zoomOut(): void { zoom.value = Math.max(0.3, zoom.value - 0.1) }
-function resetZoom(): void { zoom.value = 1 }
-
-function fitWidth(): void {
-  const canvas = canvasRef.value
-  const container = containerRef.value
-  if (!canvas || !container) return
-  const svgEl = canvas.querySelector('svg')
-  if (!svgEl) return
-  const svgWidth = svgEl.getBoundingClientRect().width / zoom.value
-  const containerWidth = container.clientWidth - 32
-  zoom.value = Math.max(0.3, Math.min(3, containerWidth / svgWidth))
-}
+// 编辑器实例变化时重新绑定
+watch(() => props.editor, () => {
+  if (cleanupPreviewSync) cleanupPreviewSync()
+  if (containerRef.value && props.editor) {
+    cleanupPreviewSync = bindPreviewToEditor(
+      containerRef.value,
+      () => props.editor,
+      () => docStore.positionMap
+    )
+  }
+})
 
 const viewportRef = ref<HTMLElement | null>(null)
 
@@ -225,150 +193,17 @@ onMounted(() => {
     }
   }
   tryRender()
+
+  if (containerRef.value && props.editor) {
+    cleanupPreviewSync = bindPreviewToEditor(
+      containerRef.value,
+      () => props.editor,
+      () => docStore.positionMap
+    )
+  }
 })
 
 onUnmounted(() => {
-  if (cleanupPreviewSync) {
-    cleanupPreviewSync()
-    cleanupPreviewSync = null
-  }
-  clearAllDecorations(props.editor)
-  clearHighlights(waveDisplayRef.value)
+  if (cleanupPreviewSync) cleanupPreviewSync()
 })
 </script>
-
-<style scoped>
-.wave-preview {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--color-preview-bg);
-  overflow: hidden;
-}
-
-.wave-preview__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
-  height: 36px;
-  background: var(--color-toolbar-bg);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.toolbar-btn {
-  padding: 2px 8px;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  color: var(--color-text);
-  cursor: pointer;
-  font-size: 13px;
-  transition: background 0.1s;
-}
-
-.toolbar-btn:hover {
-  background: var(--color-btn-hover);
-}
-
-.toolbar-btn--active {
-  background: rgba(88, 166, 255, 0.2);
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.toolbar-divider {
-  width: 1px;
-  height: 14px;
-  background: var(--color-border);
-  margin: 0 4px;
-}
-
-.toolbar-zoom {
-  min-width: 46px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-
-.toolbar-spacer {
-  flex: 1;
-}
-
-.toolbar-error {
-  font-size: 12px;
-  color: var(--color-error);
-  max-width: 300px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wave-preview__viewport {
-  flex: 1;
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: auto;
-  padding: 24px;
-  background: var(--color-preview-bg);
-  box-sizing: border-box;
-}
-
-/* 优雅暗色滚动条 */
-.wave-preview__viewport::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.wave-preview__viewport::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.1);
-}
-
-.wave-preview__viewport::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 4px;
-}
-
-.wave-preview__viewport::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
-}
-
-.wave-preview__stage {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 100%;
-  min-height: 100%;
-}
-
-.wave-display-card {
-  display: inline-block;
-  min-width: 320px;
-  padding: 24px 30px;
-  background: #ffffff;
-  border: 1px solid #d0d7de;
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  transition: box-shadow 0.2s ease;
-}
-
-.wave-preview__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  width: 100%;
-  color: var(--color-text-muted);
-  gap: 8px;
-}
-
-.wave-preview__empty-icon {
-  font-size: 48px;
-  opacity: 0.3;
-}
-</style>
