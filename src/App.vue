@@ -47,6 +47,13 @@
     style="display:none"
     @change="onFileSelected"
   />
+
+  <div
+    v-if="importError"
+    class="fixed left-1/2 top-4 z-[1100] -translate-x-1/2 rounded-md border border-[var(--color-error)] bg-[var(--color-header-bg)] px-4 py-2 text-xs text-[var(--color-error)] shadow-lg"
+  >
+    {{ importError }}
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -62,6 +69,7 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import StatusBar from './components/StatusBar.vue'
 import { useDocumentStore } from './store/document'
 import { useThemeStore } from './store/theme'
+import { parse } from './engine/parser'
 import type * as Monaco from 'monaco-editor'
 
 const docStore = useDocumentStore()
@@ -71,6 +79,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const showTemplateDialog = ref(false)
 const showExportDialog = ref(false)
 const pendingCloseTabId = ref<string | null>(null)
+const importError = ref<string | null>(null)
 
 onMounted(() => {
   themeStore.init()
@@ -108,7 +117,16 @@ async function onFileSelected(e: Event): Promise<void> {
   if (!file) return
 
   const content = await file.text()
-  docStore.openFile(content, file.name)
+  const result = parse(content)
+  if (result.error) {
+    importError.value = `导入失败：${result.error}`
+    setTimeout(() => {
+      importError.value = null
+    }, 3000)
+    input.value = ''
+    return
+  }
+  docStore.openFileInNewTab(content, file.name)
   input.value = ''
 }
 

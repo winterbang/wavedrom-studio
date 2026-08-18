@@ -80,8 +80,7 @@ function requestApply(code: string): void {
 }
 
 function applyTemplate(code: string): void {
-  docStore.updateSource(code)
-  docStore.triggerParse(code)
+  docStore.replaceSource(code)
   emit('close')
 }
 

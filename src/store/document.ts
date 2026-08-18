@@ -116,6 +116,9 @@ export const useDocumentStore = defineStore('document', () => {
   /** 编辑器中的原始源码 */
   const source = ref<string>(activeTab.value.source)
 
+  /** 程序化替换源码的版本号，用于通知编辑器刷新内容 */
+  const sourceRevision = ref(0)
+
   /** 上一次成功解析的 PositionMap */
   const positionMap = ref<PositionMap | null>(null)
 
@@ -193,6 +196,15 @@ export const useDocumentStore = defineStore('document', () => {
     debouncedParse(newSource)
   }
 
+  /** 程序化替换源码（应用模板等场景） */
+  function replaceSource(newSource: string): void {
+    source.value = newSource
+    isDirty.value = true
+    sourceRevision.value += 1
+    persist()
+    triggerParse(newSource)
+  }
+
   /** 立即触发解析（不经过防抖） */
   function triggerParse(src: string): void {
     isParsing.value = true
@@ -222,8 +234,20 @@ export const useDocumentStore = defineStore('document', () => {
     fileName.value = name
     projectName.value = stripExtension(name)
     isDirty.value = false
+    sourceRevision.value += 1
     persist()
     triggerParse(content)
+  }
+
+  /** 在新标签页中打开文件 */
+  function openFileInNewTab(content: string, name: string): void {
+    const tab = createTab()
+    tab.source = content
+    tab.fileName = name
+    tab.projectName = stripExtension(name)
+    tab.isDirty = false
+    tabs.value.push(tab)
+    switchToTab(tab.id)
   }
 
   /** 标记已保存 */
@@ -262,6 +286,7 @@ export const useDocumentStore = defineStore('document', () => {
     projectName.value = target.projectName
     fileName.value = target.fileName
     isDirty.value = target.isDirty
+    sourceRevision.value += 1
 
     persist()
     triggerParse(source.value)
@@ -294,6 +319,7 @@ export const useDocumentStore = defineStore('document', () => {
     tabs,
     activeTabId,
     source,
+    sourceRevision,
     positionMap,
     waveData,
     parseError,
@@ -308,9 +334,11 @@ export const useDocumentStore = defineStore('document', () => {
     title,
     // Actions
     updateSource,
+    replaceSource,
     triggerParse,
     init,
     openFile,
+    openFileInNewTab,
     markSaved,
     setProjectName,
     addTab,

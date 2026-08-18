@@ -145,6 +145,14 @@ watch(() => docStore.activeTabId, () => {
   applyingTabSwitch = false
 })
 
+// 程序化替换源码（应用模板/打开文件等）时同步编辑器
+watch(() => docStore.sourceRevision, () => {
+  if (!editor) return
+  applyingTabSwitch = true
+  editor.setValue(docStore.source)
+  applyingTabSwitch = false
+})
+
 onUnmounted(() => {
   editorToPreviewDisposable?.dispose()
   editor?.dispose()
