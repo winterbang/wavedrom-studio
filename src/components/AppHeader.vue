@@ -15,13 +15,13 @@
       >
         <input
           v-if="tab.id === docStore.activeTabId && isRenaming"
-          ref="projectNameInputRef"
           v-model="projectNameDraft"
+          autofocus
           class="w-[130px] rounded border border-[var(--color-accent)] bg-[var(--color-chip-bg)] px-1 py-[1px] text-xs text-[var(--color-text)] outline-none"
           @click.stop
           @keydown.enter="commitRename"
-          @keydown.esc="cancelRename"
-          @blur="commitRename"
+          @keydown.esc.prevent="cancelRename"
+          @blur="onRenameBlur"
         />
         <span v-else class="max-w-[180px] overflow-hidden text-ellipsis" :title="tab.projectName" @dblclick.stop="startRename">
           {{ tab.projectName }}
@@ -79,13 +79,15 @@ const docStore = useDocumentStore()
 const themeStore = useThemeStore()
 const isRenaming = ref(false)
 const projectNameDraft = ref('')
-const projectNameInputRef = ref<HTMLInputElement | null>(null)
 const showMenu = ref(false)
+const skipNextBlur = ref(false)
 
 function startRename(): void {
   projectNameDraft.value = docStore.projectName
   isRenaming.value = true
-  nextTick(() => projectNameInputRef.value?.focus())
+  nextTick(() => {
+    document.querySelector<HTMLInputElement>('.tab-item__rename')?.focus()
+  })
 }
 
 function commitRename(): void {
@@ -95,7 +97,16 @@ function commitRename(): void {
 }
 
 function cancelRename(): void {
+  skipNextBlur.value = true
   isRenaming.value = false
+}
+
+function onRenameBlur(): void {
+  if (skipNextBlur.value) {
+    skipNextBlur.value = false
+    return
+  }
+  commitRename()
 }
 
 function runMenu(action: () => void): void {
