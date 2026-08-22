@@ -1,0 +1,3 @@
+[submodule "engine/wavedrom"]
+	path = engine/wavedrom
+	url = https://github.com/winterbang/wavedrom

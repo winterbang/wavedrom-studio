@@ -44,6 +44,7 @@ import { Copy } from '@lucide/vue'
 import { useDocumentStore } from '../store/document'
 import { bindPreviewToEditor } from '../sync/preview-to-editor'
 import { triggerEditorHighlight } from '../sync/editor-to-preview'
+import { renderWaveForm } from '@engine'
 import type * as Monaco from 'monaco-editor'
 
 const props = defineProps<{
@@ -72,12 +73,6 @@ async function render(): Promise<void> {
 
   await nextTick()
 
-  const WaveDrom = window.WaveDrom
-  if (!WaveDrom || typeof WaveDrom.RenderWaveForm !== 'function') {
-    console.warn('[WavePreview] WaveDrom.RenderWaveForm 未就绪')
-    return
-  }
-
   try {
     const rawData = docStore.waveData as Record<string, unknown>
     const userConfig = (rawData.config as Record<string, unknown>) || {}
@@ -92,7 +87,7 @@ async function render(): Promise<void> {
       },
     }
 
-    WaveDrom.RenderWaveForm(0, sourceWithSkin, 'WaveDrom_Display_')
+    renderWaveForm(0, sourceWithSkin, 'WaveDrom_Display_')
 
     // 注入 data-* 属性（双向高亮必需）
     if (docStore.positionMap && waveDisplayRef.value) {
@@ -269,15 +264,7 @@ async function copyImage(): Promise<void> {
 }
 
 onMounted(() => {
-  // 确保 WaveDrom 脚本加载完成后立刻渲染（带就绪检测）
-  const tryRender = (attempts = 0) => {
-    if (window.WaveDrom && typeof window.WaveDrom.RenderWaveForm === 'function') {
-      render()
-    } else if (attempts < 20) {
-      setTimeout(() => tryRender(attempts + 1), 50)
-    }
-  }
-  tryRender()
+  render()
 
   if (containerRef.value && props.editor) {
     cleanupPreviewSync = bindPreviewToEditor(

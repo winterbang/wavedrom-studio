@@ -9,18 +9,7 @@
  */
 
 import type { PositionMap } from '../parser/position-map'
-
-// wavedrom 的类型声明（npm 包无类型，手写）
-declare const WaveDrom: {
-  renderWaveElement: (
-    index: number,
-    source: unknown,
-    output: Element | null,
-    skin: unknown,
-    notFirstSignal?: boolean
-  ) => void
-  processAll: () => void
-}
+import { renderWaveForm } from '@engine'
 
 export interface RenderResult {
   svg: string
@@ -52,15 +41,9 @@ export function renderToSvg(
 
   // 调用 wavedrom 渲染
   try {
-    const waveDromLib = window.WaveDrom
-
-    if (!waveDromLib) {
-      throw new Error('WaveDrom 库未加载')
-    }
-
-    // 确保有 ID 便于 WaveDrom.RenderWaveForm(0, ..., prefix) 定位
+    // 确保有 ID 便于 renderWaveForm(0, ..., prefix) 定位
     container.id = `${containerId}_0`
-    waveDromLib.RenderWaveForm(0, waveData, `${containerId}_`)
+    renderWaveForm(0, waveData, `${containerId}_`)
   } catch (e) {
     console.error('[wavedrom-engine] 渲染失败:', e)
     return { svg: '', dataInjected: false }

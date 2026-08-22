@@ -23,17 +23,5 @@ declare module '*?worker' {
 }
 
 interface Window {
-  WaveDrom?: {
-    RenderWaveForm: (
-      index: number,
-      source: unknown,
-      output: string,
-      notFirstSignal?: boolean
-    ) => void
-    ProcessAll: () => void
-    EditorRefresh: () => void
-    eva: (id: string) => unknown
-    version: string
-  }
   WaveSkin?: Record<string, unknown>
 }
